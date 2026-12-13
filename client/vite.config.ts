@@ -3,9 +3,6 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-// GitHub Pages serves project sites under /<repository>/; the deploy workflow passes that in.
-const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '') as '' | `/${string}`;
-
 export default defineConfig({
 	// rules.md lives in the project root, one level up.
 	server: { fs: { allow: ['..'] } },
@@ -19,8 +16,7 @@ export default defineConfig({
 			},
 			// A plain static site: index.html plus assets in build/. The 404 page is the same
 			// app, so any path still opens the game.
-			adapter: adapter({ fallback: '404.html' }),
-			paths: { base }
+			adapter: adapter({ fallback: '404.html' })
 		})
 	]
 });

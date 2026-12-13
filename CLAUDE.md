@@ -7,7 +7,7 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
 - `client/`: SvelteKit (Svelte 5 runes, `ssr = false`), Tailwind 4, TypeScript, pnpm. `pnpm dev`, `pnpm check`, `pnpm lint`, `pnpm format`
   - Import aliases: `#lib` (`src/lib/index.ts`), `#lib/*` (`src/lib/*.ts`, so import `#lib/net.svelte`, `#lib/types`), `#lib/assets/*`, `#c/*` (`src/lib/components/*`)
   - Connects to `ws(s)://<VITE_SERVER_HOST or the page's host>:<VITE_SERVER_PORT or 16767>`, or `VITE_SERVER_URL` if set (all build-time env vars; `wss://` when the page is served over HTTPS)
-  - Built with `adapter-static` into `client/build` (prerendered shell + `404.html` fallback). `BASE_PATH` sets the base path for sites in a subdirectory; links and the address bar go through `resolve()` so they include it
+  - Built with `adapter-static` into `client/build` (prerendered shell + `404.html` fallback), served from the root of a custom domain (no base path)
   - Deployment: `.github/workflows/pages.yml` builds on pushes to `master` (client, rules.md or the workflow changed) and publishes to GitHub Pages, with `VITE_SERVER_HOST=cardssrv.leox.dev`
   - `lib/types.ts` mirrors the server protocol; keep it in sync with `server/src/protocol.rs` and `game.rs`
   - `lib/rules.ts` mirrors the server's move validation. The server kicks players for invalid moves, so the UI only ever offers legal moves: target stacks glow (`glow` utility; never fade the card itself), stacks and hand cards that can't be used with the current selection are greyed out, and `canCombine` keeps selections to one card or a 6 run, plus any 10s to smuggle (an incompatible click starts a new selection). Keep it in sync with `game.rs`

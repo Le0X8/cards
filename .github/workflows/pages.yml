@@ -42,13 +42,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Tells us the path the site is served under (/<repository>, or nothing with a custom domain).
-      - id: pages
-        uses: actions/configure-pages@v5
-
+      # The site is served from the root of a custom domain, so no base path is needed.
       - run: pnpm build
         env:
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}
           # The game server the published client connects to (port 16767 by default).
           VITE_SERVER_HOST: cardssrv.leox.dev
 
