@@ -8,7 +8,7 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
   - Import aliases: `#lib` (`src/lib/index.ts`), `#lib/*` (`src/lib/*.ts`, so import `#lib/net.svelte`, `#lib/types`), `#lib/assets/*`, `#c/*` (`src/lib/components/*`)
   - Connects to `ws(s)://<VITE_SERVER_HOST or the page's host>:<VITE_SERVER_PORT or 16767>`, or `VITE_SERVER_URL` if set (all build-time env vars; `wss://` when the page is served over HTTPS)
   - Built with `adapter-static` into `client/build` (prerendered shell + `404.html` fallback), served from the root of a custom domain (no base path)
-  - Deployment: `.github/workflows/pages.yml` builds on pushes to `master` (client, rules.md or the workflow changed) and publishes to GitHub Pages, with `VITE_SERVER_HOST=cardssrv.leox.dev`
+  - Deployment: `.github/workflows/pages.yml` builds on pushes to `master` (client, rules.md or the workflow changed) and publishes to GitHub Pages, with `VITE_SERVER_HOST=cardssrv.leox.dev` and `VITE_SERVER_PORT=443`: the server is behind Cloudflare (which only proxies standard ports) and a reverse proxy that forwards to port 16767
   - `lib/types.ts` mirrors the server protocol; keep it in sync with `server/src/protocol.rs` and `game.rs`
   - `lib/rules.ts` mirrors the server's move validation. The server kicks players for invalid moves, so the UI only ever offers legal moves: target stacks glow (`glow` utility; never fade the card itself), stacks and hand cards that can't be used with the current selection are greyed out, and `canCombine` keeps selections to one card or a 6 run, plus any 10s to smuggle (an incompatible click starts a new selection). Keep it in sync with `game.rs`
   - `lib/net.svelte.ts`: the single `conn` (WebSocket, auto-reconnect with the token in localStorage, current lobby/game state, event log)
@@ -67,5 +67,6 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
 - The client logs to the browser console (`[cards]` prefix): every server message, a summary of each game update, every action sent, and for animations which card goes where and why (`lib/choreo.ts`, `lib/anim.svelte.ts`). Turn off with `localStorage.setItem('cards-debug', 'off')`
 - Gotcha: in the hand (`animate:flip`), Svelte pins a leaving card with `position: absolute` plus an inline `transform`. A transition that sets `transform` on that node would drop it and start from the wrong place; hand cards use ghosts instead
 - The client locks actions after sending one until the epoch changes (`sentEpoch`); `stale`, `error`, a reconnect or a 4 s watchdog unlock it again
+- The server pings every connection every 30 s (`Config::keepalive`): Cloudflare closes WebSockets after 100 s without traffic, nginx after 60 s, and a dropped connection in the lobby removes the player
 - Connecting (`net.svelte.ts`): retries after 250 ms, doubling up to 1 s; reconnects immediately when the tab becomes visible, the window gets focus or the network comes back (browsers throttle timers in background tabs, so a scheduled retry can be very late); an attempt that hangs is abandoned after 4 s
 

@@ -22,6 +22,7 @@ fn fast_config() -> Config {
         bot_delay: Duration::from_millis(10),
         max_players: 10,
         afk_timeouts: 3,
+        keepalive: Duration::from_secs(30),
     }
 }
 
@@ -536,4 +537,13 @@ async fn host_can_abort_a_running_game_back_to_the_lobby() {
         let lobby = next_lobby(c).await;
         assert_eq!(lobby["players"].as_array().unwrap().len(), 2);
     }
+}
+
+#[tokio::test]
+async fn idle_connections_get_pinged() {
+    let url = start(Config { keepalive: Duration::from_millis(200), ..fast_config() }).await;
+    let (mut ws, _) = connect_async(url.as_str()).await.unwrap();
+    // Nothing is sent by the client; the server pings anyway.
+    let msg = timeout(Duration::from_secs(2), ws.next()).await.expect("no ping within 2s");
+    assert!(matches!(msg, Some(Ok(Message::Ping(_)))), "expected a ping, got {msg:?}");
 }

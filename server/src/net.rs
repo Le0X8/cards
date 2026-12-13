@@ -31,6 +31,9 @@ pub struct Config {
     pub max_players: usize,
     /// Turn timeouts in a row until a player is set AFK.
     pub afk_timeouts: u32,
+    /// How often to ping each connection. Proxies close quiet WebSockets (Cloudflare after
+    /// 100 s, nginx after 60 s by default), and nothing may be sent for minutes in a lobby.
+    pub keepalive: Duration,
 }
 
 impl Default for Config {
@@ -43,6 +46,7 @@ impl Default for Config {
             bot_delay: Duration::from_millis(1000),
             max_players: 10,
             afk_timeouts: 3,
+            keepalive: Duration::from_secs(30),
         }
     }
 }
@@ -171,9 +175,17 @@ async fn handle_conn(stream: TcpStream, id: u64, reg: Reg, config: Arc<Config>) 
     let conn = Conn { id, tx };
     // The room this connection belongs to: (room, player id, code).
     let mut room: Option<(RoomTx, u32, String)> = None;
+    let mut keepalive = tokio::time::interval_at(Instant::now() + config.keepalive, config.keepalive);
 
     loop {
         tokio::select! {
+            _ = keepalive.tick() => {
+                // Browsers answer pings on their own.
+                if sink.send(Message::Ping(Default::default())).await.is_err() {
+                    log(&format!("conn {id}"), "keepalive ping failed, closing");
+                    break;
+                }
+            }
             incoming = source.next() => {
                 let text = match incoming {
                     Some(Ok(Message::Text(text))) => text,
