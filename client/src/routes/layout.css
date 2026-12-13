@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/space-grotesk';
+
+@theme {
+	--font-sans: 'Space Grotesk Variable', 'Space Grotesk', sans-serif;
+}
+
+/* Pulsing outline for clickable targets. Only the shadow pulses, the card stays solid. */
+@utility glow {
+	animation: glow 1.2s ease-in-out infinite;
+}
+@keyframes glow {
+	0%,
+	100% {
+		box-shadow:
+			0 0 0 3px rgb(255 255 255 / 0.95),
+			0 0 10px 4px rgb(110 231 183 / 0.55);
+	}
+	50% {
+		box-shadow:
+			0 0 0 3px rgb(255 255 255 / 0.95),
+			0 0 22px 9px rgb(110 231 183 / 0.95);
+	}
+}
+
+/* Yellow main action: gets lighter on hover, the dark text stays readable. */
+@utility btn-primary {
+	@apply bg-amber-300 font-semibold text-zinc-900 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-amber-300;
+}
+
+@utility btn {
+	@apply rounded-xl bg-black/40 px-3 py-1.5 text-sm font-semibold transition hover:bg-black/60 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:py-2 sm:text-base;
+}
+
+/* No double-tap zoom delay on buttons (phones). */
+@layer base {
+	button {
+		touch-action: manipulation;
+	}
+}
