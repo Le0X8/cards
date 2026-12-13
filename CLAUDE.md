@@ -6,7 +6,9 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
 
 - `client/`: SvelteKit (Svelte 5 runes, `ssr = false`), Tailwind 4, TypeScript, pnpm. `pnpm dev`, `pnpm check`, `pnpm lint`, `pnpm format`
   - Import aliases: `#lib` (`src/lib/index.ts`), `#lib/*` (`src/lib/*.ts`, so import `#lib/net.svelte`, `#lib/types`), `#lib/assets/*`, `#c/*` (`src/lib/components/*`)
-  - Connects to `ws://<page host>:8090`, or `VITE_SERVER_URL` if set
+  - Connects to `ws(s)://<VITE_SERVER_HOST or the page's host>:<VITE_SERVER_PORT or 16767>`, or `VITE_SERVER_URL` if set (all build-time env vars; `wss://` when the page is served over HTTPS)
+  - Built with `adapter-static` into `client/build` (prerendered shell + `404.html` fallback). `BASE_PATH` sets the base path for sites in a subdirectory; links and the address bar go through `resolve()` so they include it
+  - Deployment: `.github/workflows/pages.yml` builds on pushes to `master` (client, rules.md or the workflow changed) and publishes to GitHub Pages, with `VITE_SERVER_HOST=cardssrv.leox.dev`
   - `lib/types.ts` mirrors the server protocol; keep it in sync with `server/src/protocol.rs` and `game.rs`
   - `lib/rules.ts` mirrors the server's move validation. The server kicks players for invalid moves, so the UI only ever offers legal moves: target stacks glow (`glow` utility; never fade the card itself), stacks and hand cards that can't be used with the current selection are greyed out, and `canCombine` keeps selections to one card or a 6 run, plus any 10s to smuggle (an incompatible click starts a new selection). Keep it in sync with `game.rs`
   - `lib/net.svelte.ts`: the single `conn` (WebSocket, auto-reconnect with the token in localStorage, current lobby/game state, event log)
@@ -17,7 +19,7 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
   - Mobile: the page is `h-dvh`; the table is a column (table area with seats + stacks, then your area), so they can't overlap. Below 640px opponents are compact tiles in a row (`Seat compact`) instead of the arc. On touch screens tooltips open with a long press (`tip` action), and the event log opens as a sheet (top bar button)
   - Invites: in a lobby the address bar shows `/?invite=CODE` (`replaceState` in `+page.svelte`); opening such a link goes straight to the name prompt (the code is checked first with the `check` message). `lib/share.ts` copies with a fallback for plain HTTP (phones in the LAN), the lobby shows a QR code (`QrCode.svelte`, `uqr`)
   - Components: `Table` (whole game screen), `RulesPanel`, `Tooltip`, `EventLog`, `Hand`, `Seat` (opponent), `Stack`, `Card` (3D front/back), `Ghosts`, `Timer`, `Home`, `Lobby`, `EndOverlay`
-- `server/`: Rust (edition 2024), tokio + tokio-tungstenite. WebSocket server, `cargo run --release` listens on port 8090 on IPv6 and IPv4 (`localhost` often resolves to IPv6 first); an explicit address (`cargo run -- 0.0.0.0:8090` or `CARDS_ADDR`) binds only that
+- `server/`: Rust (edition 2024), tokio + tokio-tungstenite. WebSocket server, `cargo run --release` listens on port 16767 on IPv6 and IPv4 (`localhost` often resolves to IPv6 first); an explicit address (`cargo run -- 0.0.0.0:16767` or `CARDS_ADDR`) binds only that
   - `src/game.rs`: the rules engine. Pure and deterministic (seeded RNG, no time, no IO): `apply(player, Action)` validates and executes, `timeout()` applies the default when a time limit runs out, `view(player)` is everything that player may see, `drain_events()` gives public events. Any rule change goes here plus a test in `src/game_tests.rs`
   - `src/bot.rs`: random valid move (also used by the simulation test)
   - `src/protocol.rs`: the JSON messages (tagged by `type`; game actions tagged by `kind`). The client must follow these

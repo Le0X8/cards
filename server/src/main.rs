@@ -1,7 +1,7 @@
 use server::net::{Config, serve_all};
 use tokio::net::TcpListener;
 
-const DEFAULT_PORT: u16 = 8090;
+const DEFAULT_PORT: u16 = 16767;
 
 #[tokio::main]
 async fn main() {

@@ -22,11 +22,24 @@ export type Ended =
 	| { kind: 'aborted'; reason: string }
 	| { kind: 'kicked'; reason: string };
 
+const DEFAULT_PORT = '16767';
+
+/**
+ * The game server address, set at build time:
+ * - `VITE_SERVER_HOST`: its hostname (default: the host this page was loaded from,
+ *   e.g. localhost during development, or the computer's address when opened on a phone)
+ * - `VITE_SERVER_PORT`: its port (default 16767)
+ * - `VITE_SERVER_URL`: the whole URL instead, e.g. `wss://example.com/cards`
+ * The page's protocol decides between ws:// and wss://.
+ */
 function serverUrl(): string {
-	const configured = import.meta.env.VITE_SERVER_URL as string | undefined;
-	if (configured) return configured;
+	const env = import.meta.env;
+	const url = env.VITE_SERVER_URL as string | undefined;
+	if (url) return url;
+	const host = (env.VITE_SERVER_HOST as string | undefined) || location.hostname;
+	const port = (env.VITE_SERVER_PORT as string | undefined) || DEFAULT_PORT;
 	const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-	return `${protocol}://${location.hostname}:8090`;
+	return `${protocol}://${host}:${port}`;
 }
 
 class Connection {

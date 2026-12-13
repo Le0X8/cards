@@ -1,8 +1,11 @@
 // Invite links and copying, with fallbacks for plain-HTTP pages (e.g. on a phone in the LAN),
 // where the clipboard API isn't available.
 
+import { resolve } from '$app/paths';
+
+/** The invite link, including the base path when the site lives in a subdirectory. */
 export function inviteLink(code: string): string {
-	return `${location.origin}/?invite=${code}`;
+	return `${location.origin}${resolve('/')}?invite=${code}`;
 }
 
 export async function copyText(text: string): Promise<boolean> {

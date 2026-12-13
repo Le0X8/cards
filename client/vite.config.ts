@@ -1,7 +1,10 @@
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+
+// GitHub Pages serves project sites under /<repository>/; the deploy workflow passes that in.
+const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '') as '' | `/${string}`;
 
 export default defineConfig({
 	// rules.md lives in the project root, one level up.
@@ -14,11 +17,10 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-
-			// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
-			adapter: adapter()
+			// A plain static site: index.html plus assets in build/. The 404 page is the same
+			// app, so any path still opens the game.
+			adapter: adapter({ fallback: '404.html' }),
+			paths: { base }
 		})
 	]
 });
