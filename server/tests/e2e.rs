@@ -547,3 +547,49 @@ async fn idle_connections_get_pinged() {
     let msg = timeout(Duration::from_secs(2), ws.next()).await.expect("no ping within 2s");
     assert!(matches!(msg, Some(Ok(Message::Ping(_)))), "expected a ping, got {msg:?}");
 }
+
+#[tokio::test]
+async fn host_adds_bots_up_to_8_players_and_plays_against_them() {
+    let url = start(fast_config()).await;
+    let mut host = Client::connect(&url).await;
+    host.send(json!({"type": "create", "name": "Host"})).await;
+    let code = host.expect("joined").await["code"].as_str().unwrap().to_string();
+    host.expect("lobby").await;
+    let mut guest = Client::connect(&url).await;
+    guest.send(json!({"type": "join", "code": code, "name": "Guest"})).await;
+    guest.expect("joined").await;
+    host.expect("lobby").await;
+
+    guest.send(json!({"type": "add_bot"})).await;
+    assert_eq!(guest.expect("error").await["message"], "only the host can add bots");
+
+    let mut lobby = Value::Null;
+    for _ in 0..6 {
+        host.send(json!({"type": "add_bot"})).await;
+        lobby = host.expect("lobby").await;
+    }
+    let players = lobby["players"].as_array().unwrap();
+    assert_eq!(players.len(), 8);
+    assert_eq!(players[2]["name"], "Bot 1");
+    assert_eq!(players.iter().filter(|p| p["bot"] == true).count(), 6);
+    host.send(json!({"type": "add_bot"})).await;
+    assert!(host.expect("error").await["message"].as_str().unwrap().contains("fewer than 8"));
+
+    host.send(json!({"type": "transfer_host", "player": players[2]["id"]})).await;
+    assert_eq!(host.expect("error").await["message"], "a bot can't be the host");
+
+    // Kicking a bot frees its place and its name.
+    host.send(json!({"type": "kick", "player": players[2]["id"]})).await;
+    assert_eq!(host.expect("lobby").await["players"].as_array().unwrap().len(), 7);
+    host.send(json!({"type": "add_bot"})).await;
+    let lobby = host.expect("lobby").await;
+    assert_eq!(lobby["players"].as_array().unwrap().last().unwrap()["name"], "Bot 1");
+
+    // A game with the bots plays to the end.
+    guest.send(json!({"type": "leave"})).await;
+    host.expect("lobby").await;
+    host.send(json!({"type": "start"})).await;
+    let out = play(host, 7, Behaviour::default()).await;
+    assert_eq!(out.end["type"], "game_over", "{}", out.end);
+    assert_eq!(ranking_names(&out.end).len(), 7);
+}

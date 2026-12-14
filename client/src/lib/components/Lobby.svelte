@@ -3,7 +3,7 @@
 	import { conn } from '#lib/net.svelte';
 	import { canShare, copyText, inviteLink } from '#lib/share';
 	import type { LobbyMsg } from '#lib/types';
-	import { Check, Copy, Crown, Link, LogOut, Play, Share2, UserX } from '@lucide/svelte';
+	import { Bot, Check, Copy, Crown, Link, LogOut, Play, Share2, UserX } from '@lucide/svelte';
 
 	let { lobby }: { lobby: LobbyMsg } = $props();
 
@@ -23,6 +23,8 @@
 		`${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`
 	);
 	const TURN_SECONDS = [5, 15, 30, 60, 90, 120];
+	/** Bots can be added while there are fewer players than this (`MAX_WITH_BOTS` on the server). */
+	const MAX_WITH_BOTS = 8;
 	const timeLabel = (secs: number) =>
 		secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m${secs % 60 ? ` ${secs % 60}s` : ''}`;
 
@@ -80,6 +82,7 @@
 				{#each lobby.players as p (p.id)}
 					<li class="flex items-center gap-3 rounded-xl bg-zinc-900 px-4 py-3">
 						<span class="flex flex-1 items-center gap-2 truncate">
+							{#if p.bot}<Bot size={16} class="shrink-0 text-zinc-400" aria-label="Bot" />{/if}
 							{p.name}
 							{#if p.id === lobby.host}
 								<Crown size={16} class="shrink-0 text-amber-300" aria-label="Host" />
@@ -87,14 +90,16 @@
 							{#if p.id === conn.you}<span class="text-sm text-zinc-500">(you)</span>{/if}
 						</span>
 						{#if isHost && p.id !== conn.you}
-							<button
-								type="button"
-								class="flex items-center gap-1 rounded-lg bg-zinc-700 px-2.5 py-1 text-sm hover:bg-zinc-600"
-								onclick={() => conn.send({ type: 'transfer_host', player: p.id })}
-								title="Make {p.name} the host"
-							>
-								<Crown size={14} /> <span class="hidden sm:inline">Make host</span>
-							</button>
+							{#if !p.bot}
+								<button
+									type="button"
+									class="flex items-center gap-1 rounded-lg bg-zinc-700 px-2.5 py-1 text-sm hover:bg-zinc-600"
+									onclick={() => conn.send({ type: 'transfer_host', player: p.id })}
+									title="Make {p.name} the host"
+								>
+									<Crown size={14} /> <span class="hidden sm:inline">Make host</span>
+								</button>
+							{/if}
 							<button
 								type="button"
 								class="flex items-center gap-1 rounded-lg bg-zinc-700 px-3 py-1 text-sm hover:bg-red-800"
@@ -106,6 +111,19 @@
 					</li>
 				{/each}
 			</ul>
+			{#if isHost}
+				<button
+					type="button"
+					class="-mt-3 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
+					disabled={lobby.players.length >= MAX_WITH_BOTS}
+					onclick={() => conn.send({ type: 'add_bot' })}
+					title={lobby.players.length >= MAX_WITH_BOTS
+						? `Bots can only be added while there are fewer than ${MAX_WITH_BOTS} players`
+						: 'Add a bot that plays random valid moves'}
+				>
+					<Bot size={16} /> Add bot
+				</button>
+			{/if}
 
 			<div class="flex flex-col items-center gap-2">
 				<span class="text-sm text-zinc-400">Time per turn</span>

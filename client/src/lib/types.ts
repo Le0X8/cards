@@ -113,6 +113,7 @@ export type ClientMsg =
 	| { type: 'reconnect'; token: string }
 	| { type: 'leave' }
 	| { type: 'kick'; player: number }
+	| { type: 'add_bot' }
 	| { type: 'start' }
 	| { type: 'restart' }
 	| { type: 'transfer_host'; player: number }
@@ -121,8 +122,15 @@ export type ClientMsg =
 	| { type: 'afk'; on: boolean }
 	| { type: 'action'; epoch: number; action: Action };
 
-export type LobbyPlayer = { id: number; name: string };
-export type SeatInfo = { id: number; name: string; connected: boolean; afk: boolean };
+export type LobbyPlayer = { id: number; name: string; bot: boolean };
+export type SeatInfo = {
+	id: number;
+	name: string;
+	connected: boolean;
+	afk: boolean;
+	/** Played by the server's bot, not by a person (never connected). */
+	bot: boolean;
+};
 export type RankEntry = { place: number; seat: number; id: number; name: string };
 
 export type LobbyMsg = {

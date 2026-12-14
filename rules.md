@@ -152,7 +152,8 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 ### Lobby
 
 - The player who creates the lobby is the host. The host chooses the turn time, can kick players, and starts the game.
+- The host can also add bots, as long as there are fewer than 8 players in the lobby. A bot plays random valid moves, just like the bot that stands in for disconnected players, and stays for the next game.
 - The host can hand the host role over to another player. If the host leaves, the next player in joining order becomes the new host.
-- After a game, the host can start a new one: the lobby reopens with the same code, and everyone who is still there comes along. Everyone else waits for the host on the results screen (or leaves). The host can also use this to end a game that is still running.
+- After a game, the host can start a new one: the lobby reopens with the same code, and everyone who is still there (bots included) comes along. Everyone else waits for the host on the results screen (or leaves). The host can also use this to end a game that is still running.
 - A lobby closes after 10 minutes if the game hasn't started.
 - Sending an invalid move gets you kicked and puts you in last place. The app only offers valid moves, so this only happens to cheaters.

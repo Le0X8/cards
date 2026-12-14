@@ -73,7 +73,9 @@
 			{#if statusText[player.status]}
 				<span class="rounded bg-black/40 px-1">{statusText[player.status]}</span>
 			{/if}
-			{#if !info.connected}
+			{#if info.bot}
+				<span class="rounded bg-zinc-700 p-0.5" title="Bot player"><Bot size={11} /></span>
+			{:else if !info.connected}
 				<span class="rounded bg-red-900/70 p-0.5" title="Offline, a bot plays">
 					<WifiOff size={11} />
 				</span>
@@ -140,7 +142,11 @@
 			{#if statusText[player.status]}
 				<span class="rounded bg-black/40 px-1.5 py-0.5">{statusText[player.status]}</span>
 			{/if}
-			{#if !info.connected}
+			{#if info.bot}
+				<span class="flex items-center gap-1 rounded bg-zinc-700 px-1.5 py-0.5" title="Bot player">
+					<Bot size={12} /> bot
+				</span>
+			{:else if !info.connected}
 				<span
 					class="flex items-center gap-1 rounded bg-red-900/70 px-1.5 py-0.5"
 					title="Offline, a bot plays"

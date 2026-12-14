@@ -51,6 +51,9 @@ impl Default for Config {
     }
 }
 
+/// Bots can only be added while a lobby has fewer players than this.
+pub const MAX_WITH_BOTS: usize = 8;
+
 /// The turn times the host can pick in the lobby.
 pub const TURN_SECONDS: [u64; 6] = [5, 15, 30, 60, 90, 120];
 
@@ -383,6 +386,8 @@ struct Member {
     kicked: bool,
     /// Left after the game ended. Kept so seats stay in place for the final view.
     left: bool,
+    /// Added by the host: always played by the bot, never connected, has no token.
+    bot: bool,
 }
 
 impl Member {
@@ -488,7 +493,7 @@ impl Room {
     /// Hands the host status to the next player in join order (except `except`),
     /// preferring someone who is connected.
     fn pass_host(&mut self, except: Option<usize>) {
-        let eligible = |m: &(usize, &Member)| Some(m.0) != except && !m.1.kicked && !m.1.left;
+        let eligible = |m: &(usize, &Member)| Some(m.0) != except && !m.1.kicked && !m.1.left && !m.1.bot;
         let next = self
             .members
             .iter()
@@ -609,13 +614,43 @@ impl Room {
             last_buuh: None,
             kicked: false,
             left: false,
+            bot: false,
         });
         self.broadcast_lobby();
         Ok((pid, self.code.clone()))
     }
 
+    /// Adds a bot player to the lobby, named "Bot 1", "Bot 2", ... (the lowest free number).
+    fn add_bot(&mut self) {
+        let name = (1..)
+            .map(|n| format!("Bot {n}"))
+            .find(|name| !self.members.iter().any(|m| &m.name == name))
+            .unwrap();
+        let pid = self.next_pid;
+        self.next_pid += 1;
+        self.log(&format!("host added {name} (id {pid})"));
+        self.members.push(Member {
+            pid,
+            name,
+            token: String::new(),
+            conn: None,
+            afk: false,
+            timeouts: 0,
+            last_buuh: None,
+            kicked: false,
+            left: false,
+            bot: true,
+        });
+        self.broadcast_lobby();
+    }
+
+    /// The first member played by a person (for a new host).
+    fn first_human(&self) -> Option<usize> {
+        self.members.iter().position(|m| !m.bot)
+    }
+
     fn reconnect(&mut self, token: String, conn: Conn) -> Result<(u32, String), String> {
-        let Some(i) = self.members.iter().position(|m| m.token == token && !m.kicked && !m.left) else {
+        let Some(i) = self.members.iter().position(|m| m.token == token && !m.kicked && !m.left && !m.bot) else {
             return Err("unknown token".into());
         };
         let m = &mut self.members[i];
@@ -642,6 +677,7 @@ impl Room {
                     return error(self, "only the host can pass on the host role");
                 }
                 match self.member(player) {
+                    Some(t) if self.members[t].bot => error(self, "a bot can't be the host"),
                     Some(t) if t != i => {
                         self.set_host(t);
                         if self.stage == Stage::Lobby {
@@ -703,6 +739,15 @@ impl Room {
                             self.remove_from_lobby(t);
                         }
                         _ => error(self, "unknown player"),
+                    }
+                }
+                ClientMsg::AddBot => {
+                    if !self.is_host(i) {
+                        error(self, "only the host can add bots")
+                    } else if self.members.len() >= MAX_WITH_BOTS {
+                        error(self, &format!("bots can only be added while there are fewer than {MAX_WITH_BOTS} players"))
+                    } else {
+                        self.add_bot();
                     }
                 }
                 ClientMsg::Settings { turn_secs } => {
@@ -789,7 +834,7 @@ impl Room {
                     Err(e) => self.kick_from_game(i, &format!("invalid move: {e}")),
                 }
             }
-            ClientMsg::Kick { .. } | ClientMsg::Start | ClientMsg::Settings { .. } => {
+            ClientMsg::Kick { .. } | ClientMsg::Start | ClientMsg::Settings { .. } | ClientMsg::AddBot => {
                 error(self, "the game is already running")
             }
             ClientMsg::Create { .. }
@@ -809,13 +854,16 @@ impl Room {
 
     fn remove_from_lobby(&mut self, i: usize) {
         let m = self.members.remove(i);
-        self.reg.lock().unwrap().tokens.remove(&m.token);
-        if self.members.is_empty() {
+        if !m.bot {
+            self.reg.lock().unwrap().tokens.remove(&m.token);
+        }
+        // Bots alone don't keep a lobby open.
+        let Some(first) = self.first_human() else {
             self.closed = true;
             return;
-        }
+        };
         if m.pid == self.host {
-            self.host = self.members[0].pid;
+            self.host = self.members[first].pid;
         }
         self.broadcast_lobby();
     }
@@ -823,7 +871,7 @@ impl Room {
     fn broadcast_lobby(&self) {
         let expires_in_ms = self.lobby_expires.saturating_duration_since(Instant::now()).as_millis() as u64;
         let players: Vec<LobbyPlayer> =
-            self.members.iter().map(|m| LobbyPlayer { id: m.pid, name: m.name.clone() }).collect();
+            self.members.iter().map(|m| LobbyPlayer { id: m.pid, name: m.name.clone(), bot: m.bot }).collect();
         for m in &self.members {
             m.send(ServerMsg::Lobby {
                 code: self.code.clone(),
@@ -944,9 +992,12 @@ impl Room {
             let ctx = self.game.as_ref().unwrap();
             ctx.game.awaiting().into_iter().any(|s| self.bot_controlled(s))
         };
+        // People still in the game (bot players never pause or abort it).
         let in_game: Vec<usize> = {
             let game = &self.game.as_ref().unwrap().game;
-            (0..self.members.len()).filter(|&s| game.status(s).in_game() && !self.members[s].kicked).collect()
+            (0..self.members.len())
+                .filter(|&s| game.status(s).in_game() && !self.members[s].kicked && !self.members[s].bot)
+                .collect()
         };
         let everyone_away = in_game.iter().all(|&s| self.bot_controlled(s));
         let anyone_disconnected = in_game.iter().any(|&s| self.members[s].conn.is_none());
@@ -999,7 +1050,7 @@ impl Room {
         let seats: Vec<SeatInfo> = self
             .members
             .iter()
-            .map(|m| SeatInfo { id: m.pid, name: m.name.clone(), connected: m.conn.is_some(), afk: m.afk })
+            .map(|m| SeatInfo { id: m.pid, name: m.name.clone(), connected: m.conn.is_some(), afk: m.afk, bot: m.bot })
             .collect();
         let deadline_ms = match ctx.paused_since {
             Some(_) => None,
@@ -1059,7 +1110,7 @@ impl Room {
         let seats: Vec<SeatInfo> = self
             .members
             .iter()
-            .map(|m| SeatInfo { id: m.pid, name: m.name.clone(), connected: m.conn.is_some(), afk: m.afk })
+            .map(|m| SeatInfo { id: m.pid, name: m.name.clone(), connected: m.conn.is_some(), afk: m.afk, bot: m.bot })
             .collect();
         let m = &self.members[i];
         m.send(ServerMsg::Game {
@@ -1081,7 +1132,8 @@ impl Room {
         let old = std::mem::take(&mut self.members);
         let mut gone = Vec::new();
         for mut m in old {
-            if m.kicked || m.left || m.conn.is_none() {
+            // Bot players come along, disconnected people are let go.
+            if m.kicked || m.left || (m.conn.is_none() && !m.bot) {
                 gone.push(m);
                 continue;
             }
@@ -1103,12 +1155,12 @@ impl Room {
         }
         self.game = None;
         self.ranking.clear();
-        if self.members.is_empty() {
+        let Some(first) = self.first_human() else {
             self.closed = true;
             return;
-        }
+        };
         if !self.members.iter().any(|m| m.pid == self.host) {
-            self.host = self.members[0].pid;
+            self.host = self.members[first].pid;
         }
         // Reopen the lobby under the same code (a new one in the unlikely case it was taken).
         {

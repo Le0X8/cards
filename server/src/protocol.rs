@@ -19,6 +19,9 @@ pub enum ClientMsg {
     Leave,
     /// Host only, lobby only.
     Kick { player: u32 },
+    /// Host only, lobby only: add a bot player, while there are fewer than
+    /// [`MAX_WITH_BOTS`](crate::net::MAX_WITH_BOTS) players.
+    AddBot,
     /// Host only, needs at least 2 players.
     Start,
     /// Host only: back to the lobby (same code) after the game, or aborting a running game.
@@ -76,6 +79,8 @@ pub enum ServerMsg {
 pub struct LobbyPlayer {
     pub id: u32,
     pub name: String,
+    /// Played by the server's bot, not by a person.
+    pub bot: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -84,6 +89,8 @@ pub struct SeatInfo {
     pub name: String,
     pub connected: bool,
     pub afk: bool,
+    /// Played by the server's bot, not by a person (never `connected`).
+    pub bot: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
