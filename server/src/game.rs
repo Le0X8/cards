@@ -148,6 +148,8 @@ pub struct Player {
     pub status: Status,
     /// 10s smuggled since this player's last turn started: (card, stack it went into).
     smuggles: Vec<(CardId, StackId)>,
+    /// The 7 this player laid on a 6 to reach pre-win (an 8 taking it pulls them back).
+    seven_on_six: Option<CardId>,
     /// Players who reported this player since their last turn started.
     reported_by: Vec<usize>,
 }
@@ -357,6 +359,7 @@ impl Game {
                 hand: cards.split_off(cards.len() - HAND_SIZE),
                 status: Status::Active,
                 smuggles: Vec::new(),
+                seven_on_six: None,
                 reported_by: Vec::new(),
             })
             .collect();
@@ -826,6 +829,13 @@ impl Game {
                     s.cards.push(top);
                     self.players[p].hand.push(took);
                     self.events.push(Event::Exchanged { player: p, stack: id, laid: top, took });
+                    // Taking a 7 that won on a 6 undoes that win (unless its player has no cards left).
+                    if let Some(w) = (0..self.players.len()).find(|&i| self.players[i].seven_on_six == Some(took.id)) {
+                        self.players[w].seven_on_six = None;
+                        if !self.players[w].hand.is_empty() {
+                            self.pull_back(w);
+                        }
+                    }
                 } else {
                     s.cards.extend(&smuggle);
                     s.cards.extend(&cards);
@@ -868,7 +878,10 @@ impl Game {
                     }
                 }
             }
-            7 if prev_top.is_some_and(|c| c.value == 6) => self.set_prewin(p),
+            7 if prev_top.is_some_and(|c| c.value == 6) => {
+                self.players[p].seven_on_six = Some(top.id);
+                self.set_prewin(p);
+            }
             // A 9 or 12 also hits a pre-win player; the cards they get pull them back.
             9 => {
                 if let Some(b) = self.next_in_game(p) {
@@ -1027,7 +1040,8 @@ impl Game {
             .any(|card| targets.iter().any(|&stack| self.check_play(p, &[card.id], stack, &[]).is_ok()))
     }
 
-    /// A pre-win player got cards (from a 9, a 12 or a smuggling report) and is back in the game.
+    /// A pre-win player got cards (from a 9, a 12 or a smuggling report) or lost their 7 on a 6 to an 8,
+    /// and is back in the game.
     fn pull_back(&mut self, p: usize) {
         if self.players[p].status == Status::PreWin {
             self.players[p].status = Status::Active;

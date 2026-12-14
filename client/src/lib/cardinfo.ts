@@ -21,11 +21,11 @@ export const CARD_INFO: Record<number, { name: string; does: string }> = {
 	},
 	7: {
 		name: 'Instant win',
-		does: 'Laid on a 6 of its color, you win right away. Otherwise a normal card.'
+		does: 'Laid on a 6 of its color, you win right away, unless an 8 takes it before your next turn. Otherwise a normal card.'
 	},
 	8: {
 		name: 'Exchange',
-		does: "Swap it with a stack's top card, which goes into your hand. It must fit on the card it replaces."
+		does: "Swap it with a stack's top card, which goes into your hand. It must fit on the card it replaces. Taking a 7 that won on a 6 undoes that win."
 	},
 	9: {
 		name: 'Rock paper scissors',

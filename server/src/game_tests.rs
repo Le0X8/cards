@@ -218,6 +218,33 @@ fn seven_on_six_wins_and_prewin_is_safe_from_fives() {
 }
 
 #[test]
+fn eight_on_a_seven_on_six_pulls_its_player_back() {
+    let mut g = setup(
+        vec![vec![c(1, RED, 7), c(2, BLUE, 9)], vec![c(3, RED, 8), c(4, RED, 9)], vec![c(5, GREEN, 9)]],
+        vec![vec![c(6, RED, 6)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(g.players[0].status, Status::PreWin);
+    play(&mut g, 1, &[3], Some(0)).unwrap();
+    assert!(g.players[1].hand.contains(&c(1, RED, 7)), "the 8 took the 7");
+    assert_eq!(g.players[0].status, Status::Active, "the 7 on 6 is gone");
+    let events = g.drain_events();
+    assert!(events.iter().any(|e| matches!(e, Event::PulledBack { player: 0 })));
+    g.apply(2, Action::Draw).unwrap();
+    g.apply(2, Action::Pass).unwrap();
+    assert_eq!(g.current, 0, "player 0 plays on instead of winning");
+
+    // a 7 on 6 that was the last card still wins: an empty hand is pre-win anyway
+    let mut g = setup(
+        vec![vec![c(1, RED, 7)], vec![c(3, RED, 8), c(4, RED, 9)], vec![c(5, GREEN, 9)]],
+        vec![vec![c(6, RED, 6)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    play(&mut g, 1, &[3], Some(0)).unwrap();
+    assert_eq!(g.players[0].status, Status::PreWin);
+}
+
+#[test]
 fn smuggling_reports() {
     // guilty: the 10 goes back, one penalty card per reporter
     let mut g = setup(

@@ -77,6 +77,7 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 ### 7: Instant win
 
 - If you lay a 7 on a 6, you meet the winning condition immediately (see Winning). The 7 has to follow the usual rule: it must have the same color as the 6.
+- Watch out: if another player lays an 8 on your 7 before your next turn, they take the 7 and you're back in the game (unless your hand is empty).
 - Anywhere else, a 7 is a normal card.
 
 ### 8: Exchange
@@ -84,6 +85,7 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 - Swap the 8 with the top card of an open stack: the 8 goes on the stack, and the old top card goes into your hand.
 - The 8 has to fit on the card it replaces.
 - Since you always get a card back, you can't get rid of your last card with an 8.
+- Laid on a 7 that just won on a 6, the 8 takes that 7 away, and its player is back in the game (unless their hand is empty).
 - A neat trick: if you swap with a 1 that is alone on its stack, the 8 ends up on its own and you get the 1 back to start another stack.
 
 ### 9: Rock paper scissors
@@ -131,7 +133,7 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 ## Winning
 
 - You meet the winning condition when your hand is empty (this can also happen during someone else's turn, for example because of a 3 or rock paper scissors) or when you lay a 7 on a 6.
-- You're then in **pre-win** until your next turn, so that any reports against you can still be checked. While you're in pre-win, 3s and 5s don't affect you, and you can't report other players. A 9 or 12 still affects you: if it gives you cards, you're back in the game.
+- You're then in **pre-win** until your next turn, so that any reports against you can still be checked. While you're in pre-win, 3s and 5s don't affect you, and you can't report other players. A 9 or 12 still affects you: if it gives you cards, you're back in the game. If you won with a 7 on a 6 and someone takes that 7 with an 8, you're back in the game too.
 - At the start of your next turn, if you weren't caught smuggling, you've won and leave the game. Any cards still in your hand go to the bottom of the drawing stack. If you were caught, you're back in the game.
 
 ## Online play
