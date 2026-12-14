@@ -28,6 +28,7 @@
 		3: 'border-green-400 bg-green-600',
 		4: 'border-sky-400 bg-sky-600'
 	};
+	let count = $derived(stack.more ? `${stack.cards}+` : String(stack.cards));
 	const wishColors: Record<number, string> = {
 		1: 'bg-red-500',
 		2: 'bg-yellow-400',
@@ -49,7 +50,7 @@
 			muted && 'opacity-60 grayscale'
 		]}
 		style:margin-bottom="{stack.below.length * 0.4}rem"
-		aria-label="Stack {stack.id}"
+		aria-label="Stack {stack.id}, {count} cards"
 	>
 		{#each stack.below as color, i (i)}
 			<div
@@ -69,6 +70,12 @@
 				<Card {card} size="md" />
 			</div>
 		{/each}
+		<!-- Roughly how many cards it has, counted like other players' hands -->
+		<span
+			class="absolute -right-2.5 -bottom-1.5 z-35 min-w-5 rounded-full bg-zinc-900 px-1 text-center text-xs font-bold text-white tabular-nums"
+		>
+			{count}
+		</span>
 		{#if target}
 			<!-- Above all cards of the stack and around the whole stack, strips included -->
 			<div

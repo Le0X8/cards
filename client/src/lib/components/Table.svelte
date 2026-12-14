@@ -301,6 +301,7 @@
 				)
 			);
 		lines.push(`Top card: ${cardLabel(top)} (${CARD_INFO[top.value].name})`);
+		lines.push(stack.more ? `${stack.cards}+ cards` : plural(stack.cards, 'card'));
 		return {
 			title: stack.closed ? 'Closed stack' : 'Stack',
 			lines,
@@ -322,9 +323,10 @@
 		if (phase.kind === 'over') return null;
 		if (myStatus === 'won')
 			return 'You can keep watching. The game ends when only one player is left.';
-		if (myStatus === 'pre_win')
-			return "Nothing can hit you now. If nobody catches you smuggling before your next turn, you've won.";
-		if (myStatus !== 'active') return null;
+		// In pre-win you may still have to play rock paper scissors (and give cards).
+		if (myStatus === 'pre_win' && !rpsMine && !giving)
+			return "If nobody catches you smuggling before your next turn, you've won. Watch out: a 9 or 12 from the player before you can still pull you back into the game.";
+		if (myStatus !== 'active' && myStatus !== 'pre_win') return null;
 		switch (phase.kind) {
 			case 'turn': {
 				if (!myTurn) return waitingTips[phase.player % waitingTips.length];
@@ -368,13 +370,13 @@
 			case 'joker_color':
 				return phase.player === me ? 'Pick the color the next card on your joker must have.' : null;
 			case 'choose_stack':
-				return phase.player === me
-					? `Click a glowing stack: ${name(phase.target)} takes all its cards, and their hand becomes the stack. Big stacks hurt!`
-					: null;
+				if (phase.player !== me) return null;
+				if (view.players[phase.target].status === 'pre_win')
+					return `Click a glowing stack: ${name(phase.target)} takes all its cards, which pulls them out of pre-win back into the game. Their hand becomes the stack (no hand, no stack).`;
+				return `Click a glowing stack: ${name(phase.target)} takes all its cards, and their hand becomes the stack. Big stacks hurt!`;
 			case 'rps':
-				return rpsMine && !rpsMine.locked
-					? 'Pick rock, paper or scissors. The winner gives the loser 2 cards of their choice.'
-					: null;
+				if (!rpsMine || rpsMine.locked) return null;
+				return `Pick rock, paper or scissors. The winner gives the loser 2 cards of their choice.${myStatus === 'pre_win' ? ' If you lose, those cards pull you back into the game.' : ''}`;
 			case 'give':
 				return phase.winner === me
 					? `You won! Click 2 cards in your hand for ${name(phase.loser)} to take, then click Give.`
@@ -540,7 +542,7 @@
 				/>
 			{/if}
 		</div>
-		{#if afk && myStatus === 'active'}
+		{#if afk && (myStatus === 'active' || myStatus === 'pre_win')}
 			<div
 				class="mx-2 flex items-center gap-3 rounded-xl bg-zinc-200 px-4 py-2 text-sm text-zinc-900 shadow-xl"
 			>

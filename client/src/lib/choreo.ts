@@ -1,7 +1,7 @@
 // Turns the events of a game update into animation instructions, before the DOM updates.
 
 import { tick } from 'svelte';
-import { ghost, origins, resetPlaces, targets } from './anim.svelte';
+import { ghost, origins, rectOf, resetPlaces, targets } from './anim.svelte';
 import { cardLabel, info } from './debug';
 import type { Card, GameMsg } from './types';
 
@@ -32,9 +32,9 @@ export function choreograph(prev: GameMsg | null, next: GameMsg) {
 		return;
 	}
 
-	const comeFrom = (n: number, selector: string, flip: boolean) => {
+	const comeFrom = (n: number, selector: string, flip: boolean, rect?: DOMRect) => {
 		for (const id of gained.splice(0, n)) {
-			origins.set(id, { selector, flip });
+			origins.set(id, { selector, flip, rect });
 			info(`${label(id)} will come from ${selector}${flip ? ', turning face up' : ''}`);
 		}
 	};
@@ -49,7 +49,7 @@ export function choreograph(prev: GameMsg | null, next: GameMsg) {
 	};
 	// Ghosts need the updated DOM (e.g. a stack that was just opened).
 	const later: (() => void)[] = [];
-	const ghosts = (n: number, from: string, to: string) => {
+	const ghosts = (n: number, from: string | DOMRect, to: string) => {
 		for (let k = 0; k < n; k++) later.push(() => ghost(from, to, null, false, k * 90));
 	};
 
@@ -69,15 +69,18 @@ export function choreograph(prev: GameMsg | null, next: GameMsg) {
 				else if (e.from === me) goTo(lost.slice(0, e.count), seat(e.to), true);
 				else ghosts(e.count, seat(e.from), seat(e.to));
 				break;
-			case 'swapped':
+			case 'swapped': {
+				// A stack taken by an empty hand is gone after this update: remember where it was.
+				const gone = e.removed ? rectOf(stackSel(e.stack)) : undefined;
 				if (e.player === me) {
-					comeFrom(gained.length, stackSel(e.stack), false);
+					comeFrom(gained.length, stackSel(e.stack), false, gone);
 					goTo([...lost], stackSel(e.stack), true);
 				} else {
-					ghosts(1, seat(e.player), stackSel(e.stack));
-					ghosts(1, stackSel(e.stack), seat(e.player));
+					if (!e.removed) ghosts(1, seat(e.player), stackSel(e.stack));
+					ghosts(1, gone ?? stackSel(e.stack), seat(e.player));
 				}
 				break;
+			}
 			case 'laid':
 				if (e.player === me) {
 					// The top card crossfades; run cards and smuggled 10s go below it.

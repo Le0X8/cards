@@ -15,7 +15,7 @@ Get rid of all your hand cards. Whoever manages first finishes in first place, t
 
 - Only you see your own hand cards.
 - Of the other hands you only see roughly how many cards there are: the exact number below 5, otherwise "5+", "10+", "15+" and so on.
-- Of each stack you see the top card and the colors of a few cards below it.
+- Of each stack you see the top card, the colors of a few cards below it, and roughly how many cards it has (counted like the hands).
 
 ## Your turn
 
@@ -63,7 +63,8 @@ You may always draw, even if you could lay a card. Your turn is over once you've
 
 ### 5: Everyone draws
 
-- Every other player draws a card.
+- Everyone draws a card, you too. Players in pre-win don't.
+- Since you draw as well, a 5 can't be your last card (unless the drawing stack has no card left to give).
 
 ### 6: Run
 
@@ -88,6 +89,7 @@ You may always draw, even if you could lay a card. Your turn is over once you've
 - Play rock paper scissors against the next player until someone wins. The winner gives the loser 2 hand cards of their choice (all of them if they have fewer).
 - After 5 ties in a row, nothing happens.
 - This can empty either player's hand. If the 9 was your last card and you lose, you're back in the game with 2 cards.
+- The next player has to play even if they're in pre-win (see Winning). If they lose, the cards they get put them back in the game.
 
 ### 10: Smuggling
 
@@ -105,6 +107,7 @@ You may always draw, even if you could lay a card. Your turn is over once you've
 ### 12: Swap
 
 - Pick a stack (open or closed, but not one you used this turn). The next player swaps their whole hand with it: they take the stack's cards, and their old hand becomes the stack, in random order.
+- This also hits a next player in pre-win (see Winning): they take the stack's cards and are back in the game. If their hand was empty, the stack is gone.
 - The new stack triggers no effects (a 7 landing on a 6 inside it doesn't win). Only its new top card counts:
   - A 2 on top closes it, unless it's the last open stack.
   - Otherwise it's open, even if it was closed before.
@@ -115,6 +118,7 @@ You may always draw, even if you could lay a card. Your turn is over once you've
 ### 13: One more
 
 - After a 13 you may lay another card on a stack you haven't used this turn (opening a new stack with a 1 counts). If that's a 13 again, you may lay yet another one, and so on.
+- If none of your cards fits anywhere then, your turn ends right away.
 
 ## The drawing stack
 
@@ -125,7 +129,7 @@ You may always draw, even if you could lay a card. Your turn is over once you've
 ## Winning
 
 - You meet the winning condition when your hand is empty (this can also happen on someone else's turn, e.g. through a 3 or rock paper scissors) or when you lay a 7 on a 6.
-- You're then in **pre-win** until your next turn, so reports against you can still be checked. In pre-win nothing can hit you (no 3, 5, 9 or 12) and you can't report others.
+- You're then in **pre-win** until your next turn, so reports against you can still be checked. In pre-win, 3s and 5s don't hit you and you can't report others. A 9 or 12 still does: if it gives you cards, you're back in the game.
 - At your next turn: if you weren't caught smuggling, you've won and leave the game. Cards still in your hand go under the drawing stack. If you were caught, you're back in the game.
 
 ## Online play

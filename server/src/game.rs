@@ -268,7 +268,8 @@ pub enum Event {
     RpsRound { a: usize, b: usize, hand_a: Rps, hand_b: Rps, winner: Option<usize> },
     RpsNoResult { a: usize, b: usize },
     GaveCards { from: usize, to: usize, count: usize },
-    Swapped { player: usize, stack: StackId, closed: bool },
+    /// `removed`: the player's hand was empty, so they took the whole stack and it's gone.
+    Swapped { player: usize, stack: StackId, closed: bool, removed: bool },
     JokerColor { stack: StackId, color: u8, random: bool },
     Buuh { player: usize },
     MissingBuuh { player: usize },
@@ -503,7 +504,7 @@ impl Game {
         (1..n).map(|k| (p + k) % n).find(|&i| self.players[i].status.in_game())
     }
 
-    /// The next player, if an effect can hit them (pre-win players are invulnerable).
+    /// The next player, if a 3 can hit them (pre-win players are immune).
     fn next_target(&self, p: usize) -> Option<usize> {
         self.next_in_game(p).filter(|&t| self.players[t].status == Status::Active)
     }
@@ -849,8 +850,9 @@ impl Game {
                 }
             }
             5 => {
+                // Everyone draws, the player who laid it last (pre-win players are skipped).
                 let n = self.players.len();
-                for k in 1..n {
+                for k in 1..=n {
                     let i = (p + k) % n;
                     if self.players[i].status == Status::Active {
                         self.draw_cards(i, 1, DrawReason::Five);
@@ -858,8 +860,9 @@ impl Game {
                 }
             }
             7 if prev_top.is_some_and(|c| c.value == 6) => self.set_prewin(p),
+            // A 9 or 12 also hits a pre-win player; the cards they get pull them back.
             9 => {
-                if let Some(b) = self.next_target(p) {
+                if let Some(b) = self.next_in_game(p) {
                     self.phase = Phase::Rps { a: p, b, ties: 0, hand_a: None, hand_b: None };
                     self.events.push(Event::RpsStarted { a: p, b });
                     self.bump(true);
@@ -867,7 +870,7 @@ impl Game {
                 }
             }
             12 => {
-                if let Some(target) = self.next_target(p) {
+                if let Some(target) = self.next_in_game(p) {
                     let options: Vec<StackId> = self.stacks.iter().map(|s| s.id).filter(|id| !used.contains(id)).collect();
                     if !options.is_empty() {
                         self.phase = Phase::ChooseStack { target, options };
@@ -879,8 +882,11 @@ impl Game {
             13 if !hand_empty => {
                 let Phase::Turn(turn) = &mut self.phase else { unreachable!() };
                 turn.chain = true;
-                self.bump(true);
-                return;
+                if self.can_play_any(p) {
+                    self.bump(true);
+                    return;
+                }
+                // No card fits on a stack that's still free: the turn ends by itself.
             }
             JOKER => {
                 if hand_empty {
@@ -1003,6 +1009,23 @@ impl Game {
         }
     }
 
+    /// Whether `p` could lay any card right now (a run is possible only if its 6 alone is).
+    fn can_play_any(&self, p: usize) -> bool {
+        let targets: Vec<Option<StackId>> = self.stacks.iter().map(|s| Some(s.id)).chain([None]).collect();
+        self.players[p]
+            .hand
+            .iter()
+            .any(|card| targets.iter().any(|&stack| self.check_play(p, &[card.id], stack, &[]).is_ok()))
+    }
+
+    /// A pre-win player got cards (from a 9, a 12 or a smuggling report) and is back in the game.
+    fn pull_back(&mut self, p: usize) {
+        if self.players[p].status == Status::PreWin {
+            self.players[p].status = Status::Active;
+            self.events.push(Event::PulledBack { player: p });
+        }
+    }
+
     fn set_prewin(&mut self, p: usize) {
         if self.players[p].status == Status::Active {
             self.players[p].status = Status::PreWin;
@@ -1035,7 +1058,10 @@ impl Game {
 
     fn give(&mut self, from: usize, to: usize, cards: Vec<Card>) {
         self.events.push(Event::GaveCards { from, to, count: cards.len() });
-        self.players[to].hand.extend(cards);
+        if !cards.is_empty() {
+            self.players[to].hand.extend(cards);
+            self.pull_back(to);
+        }
     }
 
     fn resolve_rps(&mut self) {
@@ -1068,10 +1094,15 @@ impl Game {
     /// Card 12: `t` swaps their hand with the stack.
     fn swap(&mut self, t: usize, stack: StackId) {
         let Some(i) = self.stack_index(stack) else { return };
-        if self.players[t].hand.is_empty() {
+        let mut hand = std::mem::take(&mut self.players[t].hand);
+        if hand.is_empty() {
+            // A pre-win player with an empty hand: they take the stack, which is gone then.
+            // The stack the 12 was laid on is never an option, so an open stack is left.
+            self.players[t].hand = self.stacks.remove(i).cards;
+            self.events.push(Event::Swapped { player: t, stack, closed: false, removed: true });
+            self.pull_back(t);
             return;
         }
-        let mut hand = std::mem::take(&mut self.players[t].hand);
         hand.shuffle(&mut self.rng);
         let was_open = !self.stacks[i].closed;
         let others_open = self.stacks.iter().enumerate().filter(|(j, s)| *j != i && !s.closed).count();
@@ -1081,11 +1112,12 @@ impl Game {
         let closed = top.value == 2 && !(was_open && others_open == 0);
         self.stacks[i].closed = closed;
         self.stacks[i].wish = None;
-        self.events.push(Event::Swapped { player: t, stack, closed });
+        self.events.push(Event::Swapped { player: t, stack, closed, removed: false });
         if top.is_joker() {
             let color = *COLORS.choose(&mut self.rng).unwrap();
             self.set_wish(stack, color, true);
         }
+        self.pull_back(t);
     }
 
     fn draw_cards(&mut self, p: usize, n: usize, reason: DrawReason) -> usize {
@@ -1167,10 +1199,7 @@ impl Game {
         self.events.push(Event::ReportGuilty { target: p, returned: returned.len(), penalty: reporters.len() });
         self.players[p].hand.extend(returned);
         self.draw_cards(p, reporters.len(), DrawReason::Penalty);
-        if self.players[p].status == Status::PreWin {
-            self.players[p].status = Status::Active;
-            self.events.push(Event::PulledBack { player: p });
-        }
+        self.pull_back(p);
     }
 
     fn win(&mut self, p: usize) {
@@ -1254,19 +1283,24 @@ impl Game {
             .enumerate()
             .map(|(i, pl)| {
                 let n = pl.hand.len();
-                let (cards, more) = if i == me || n < 5 { (n, false) } else { (n / 5 * 5, true) };
+                let (cards, more) = if i == me { (n, false) } else { fuzzy(n) };
                 PlayerView { cards, more, status: pl.status, reported_by_you: pl.reported_by.contains(&me) }
             })
             .collect();
         let stacks = self
             .stacks
             .iter()
-            .map(|s| StackView {
-                id: s.id,
-                top: *s.top(),
-                below: s.cards.iter().rev().skip(1).take(4).map(|c| c.color).collect(),
-                closed: s.closed,
-                wish: s.wish,
+            .map(|s| {
+                let (cards, more) = fuzzy(s.cards.len());
+                StackView {
+                    id: s.id,
+                    top: *s.top(),
+                    cards,
+                    more,
+                    below: s.cards.iter().rev().skip(1).take(4).map(|c| c.color).collect(),
+                    closed: s.closed,
+                    wish: s.wish,
+                }
             })
             .collect();
         let phase = match &self.phase {
@@ -1315,6 +1349,11 @@ impl Game {
     }
 }
 
+/// A count as players see it: exact below 5, otherwise rounded down to a multiple of 5 ("5+", "10+", ...).
+fn fuzzy(n: usize) -> (usize, bool) {
+    if n < 5 { (n, false) } else { (n / 5 * 5, true) }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct View {
     pub you: usize,
@@ -1346,6 +1385,10 @@ pub struct PlayerView {
 pub struct StackView {
     pub id: StackId,
     pub top: Card,
+    /// Height of the stack, fuzzy like other players' hands (see [`PlayerView::cards`]).
+    pub cards: usize,
+    /// True if `cards` is rounded ("5+", "10+", ...).
+    pub more: bool,
     /// Colors of up to 4 cards below the top, nearest first. Values stay hidden.
     pub below: Vec<u8>,
     pub closed: bool,

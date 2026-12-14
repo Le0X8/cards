@@ -18,7 +18,8 @@ import type { Card } from './types';
 
 export const DURATION = 600;
 
-export type Place = { selector: string; flip: boolean; delay?: number };
+/** `rect` stands in for the element when it disappears in the same update (captured before). */
+export type Place = { selector: string; flip: boolean; delay?: number; rect?: DOMRect };
 export type CardParams = { key: number; card: Card };
 
 /** Where a card that appears without a partner comes from. */
@@ -34,8 +35,9 @@ export function resetPlaces() {
 	targets.clear();
 }
 
-function rectOf(selector: string): DOMRect | undefined {
-	return document.querySelector(selector)?.getBoundingClientRect();
+export function rectOf(place: string | DOMRect): DOMRect | undefined {
+	if (typeof place !== 'string') return place;
+	return document.querySelector(place)?.getBoundingClientRect();
 }
 
 function where(node: Element): string {
@@ -160,7 +162,7 @@ export function receive(node: Element, params: CardParams) {
 			info(`${what}: no instructions, fading in`);
 			return fadeIn();
 		}
-		const from = rectOf(place.selector);
+		const from = place.rect ?? rectOf(place.selector);
 		if (!from) {
 			warn(`${what}: ${place.selector} not found, fading in`);
 			return fadeIn();
@@ -219,8 +221,14 @@ function spawnGhost(
 	});
 }
 
-/** Animates a card (face down if `card` is null) between two elements. */
-export function ghost(from: string, to: string, card: Card | null, flip = false, delay = 0) {
+/** Animates a card (face down if `card` is null) between two elements (or captured rects). */
+export function ghost(
+	from: string | DOMRect,
+	to: string | DOMRect,
+	card: Card | null,
+	flip = false,
+	delay = 0
+) {
 	const a = rectOf(from);
 	const b = rectOf(to);
 	if (!a || !b) return;

@@ -36,9 +36,12 @@ export function describe(e: GameEvent, name: (p: number) => string): string | nu
 		case 'rps_no_result':
 			return '5 ties in a row: nobody wins';
 		case 'gave_cards':
+			if (e.count === 0) return `${name(e.from)} had no cards to give`;
 			return `${name(e.from)} gave ${plural(e.count, 'card')} to ${name(e.to)}`;
 		case 'swapped':
-			return `${name(e.player)} swapped hands with a stack`;
+			return e.removed
+				? `${name(e.player)} took a whole stack`
+				: `${name(e.player)} swapped hands with a stack`;
 		case 'joker_color':
 			return `Joker color: ${COLOR_NAMES[e.color]}${e.random ? ' (random)' : ''}`;
 		case 'buuh':

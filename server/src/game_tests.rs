@@ -167,7 +167,24 @@ fn last_card_three_has_no_effect() {
 }
 
 #[test]
-fn seven_on_six_wins_and_prewin_is_invulnerable() {
+fn five_makes_everyone_draw_so_it_cant_be_the_last_card() {
+    let mut g = setup(vec![vec![c(1, RED, 5)], vec![c(2, BLUE, 9)], vec![c(3, BLUE, 9)]], vec![vec![c(4, RED, 9)]]);
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(g.players.iter().map(|p| p.hand.len()).collect::<Vec<_>>(), vec![1, 2, 2]);
+    assert_eq!(g.players[0].status, Status::Active);
+    let drew: Vec<usize> = g
+        .drain_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Drew { player, reason: DrawReason::Five, .. } => Some(player),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(drew, vec![1, 2, 0], "clockwise from the next player, the 5's player last");
+}
+
+#[test]
+fn seven_on_six_wins_and_prewin_is_safe_from_fives() {
     let mut g = setup(
         vec![vec![c(1, BLUE, 7), c(2, BLUE, 9)], vec![c(3, RED, 5), c(4, RED, 9)], vec![c(5, GREEN, 9)]],
         vec![vec![c(6, RED, 6)]],
@@ -178,6 +195,7 @@ fn seven_on_six_wins_and_prewin_is_invulnerable() {
     g.stacks[0].cards.push(c(7, RED, 9));
     play(&mut g, 1, &[3], Some(0)).unwrap();
     assert_eq!(g.players[0].hand.len(), 1);
+    assert_eq!(g.players[1].hand.len(), 2, "the player who laid the 5 draws too");
     assert_eq!(g.players[2].hand.len(), 2);
     // pre-win players can't report (ignored)
     g.apply(0, Action::Report { player: 2 }).unwrap();
@@ -280,6 +298,85 @@ fn thirteen_allows_another_card_on_another_stack() {
 }
 
 #[test]
+fn thirteen_ends_the_turn_when_nothing_else_fits() {
+    // only stack 0 exists and it's used now; the 9 and the 10 can't go anywhere else
+    let mut g = setup(
+        vec![vec![c(1, RED, 13), c(2, BLUE, 9), c(3, GREEN, 10)], vec![c(4, BLUE, 9)]],
+        vec![vec![c(6, RED, 5)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(turn_player(&g), Some(1), "no further move possible, turn over");
+    assert_eq!(g.players[0].hand.len(), 2);
+
+    // a 1 can always open a new stack, so the chain goes on
+    let mut g = setup(vec![vec![c(1, RED, 13), c(2, BLUE, 1), c(3, BLUE, 9)], vec![c(4, BLUE, 9)]], vec![vec![c(6, RED, 5)]]);
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(turn_player(&g), Some(0));
+    play(&mut g, 0, &[2], None).unwrap();
+    assert_eq!(turn_player(&g), Some(1));
+}
+
+#[test]
+fn twelve_hits_prewin_players_and_pulls_them_back() {
+    // empty hand: they take the whole stack, which is gone then
+    let mut g = setup(
+        vec![vec![c(1, RED, 12), c(2, RED, 9)], vec![], vec![c(3, BLUE, 9)]],
+        vec![vec![c(6, RED, 5)], vec![c(7, GREEN, 1), c(8, GREEN, 9)]],
+    );
+    g.players[1].status = Status::PreWin;
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    let Phase::ChooseStack { target, .. } = &g.phase else { panic!("expected a stack choice") };
+    assert_eq!(*target, 1, "the pre-win player is hit");
+    g.apply(0, Action::Stack { stack: 1 }).unwrap();
+    let hand: Vec<CardId> = g.players[1].hand.iter().map(|c| c.id).collect();
+    assert_eq!(hand, vec![7, 8]);
+    assert_eq!(g.stacks.len(), 1, "the swapped stack is gone");
+    assert!(!g.stacks[0].closed);
+    assert_eq!(g.players[1].status, Status::Active, "pulled back");
+    assert!(g.drain_events().iter().any(|e| matches!(e, Event::PulledBack { player: 1 })));
+    assert_eq!(turn_player(&g), Some(1), "plays on with the new cards");
+
+    // still holding cards (won with a 7 on a 6): a normal swap, also pulled back
+    let mut g = setup(
+        vec![vec![c(1, RED, 12), c(2, RED, 9)], vec![c(3, BLUE, 4)], vec![c(4, BLUE, 9)]],
+        vec![vec![c(6, RED, 5)], vec![c(7, GREEN, 1), c(8, GREEN, 9)]],
+    );
+    g.players[1].status = Status::PreWin;
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    g.apply(0, Action::Stack { stack: 1 }).unwrap();
+    assert_eq!(g.players[1].hand.len(), 2);
+    assert_eq!(g.stacks[1].top().id, 3);
+    assert_eq!(g.players[1].status, Status::Active);
+    assert_eq!(turn_player(&g), Some(1));
+}
+
+#[test]
+fn rock_paper_scissors_hits_prewin_players() {
+    let hands = || vec![vec![c(1, RED, 9), c(2, RED, 8), c(5, RED, 7), c(7, RED, 6)], vec![], vec![c(3, BLUE, 9)]];
+    // the pre-win player loses: the 2 cards pull them back
+    let mut g = setup(hands(), vec![vec![c(6, RED, 5)]]);
+    g.players[1].status = Status::PreWin;
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert!(matches!(g.phase, Phase::Rps { a: 0, b: 1, .. }));
+    g.apply(0, Action::Rps { hand: Rps::Paper }).unwrap();
+    g.apply(1, Action::Rps { hand: Rps::Rock }).unwrap();
+    g.apply(0, Action::Give { cards: vec![2, 5] }).unwrap();
+    assert_eq!(g.players[1].hand.len(), 2);
+    assert_eq!(g.players[1].status, Status::Active);
+    assert_eq!(turn_player(&g), Some(1));
+
+    // the pre-win player wins: no cards to give, they win at their turn
+    let mut g = setup(hands(), vec![vec![c(6, RED, 5)]]);
+    g.players[1].status = Status::PreWin;
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    g.apply(0, Action::Rps { hand: Rps::Rock }).unwrap();
+    g.apply(1, Action::Rps { hand: Rps::Paper }).unwrap();
+    assert_eq!(g.players[0].hand.len(), 3);
+    assert_eq!(g.players[1].status, Status::Won);
+    assert_eq!(turn_player(&g), Some(2));
+}
+
+#[test]
 fn six_runs() {
     let mut g = setup(
         vec![vec![c(1, BLUE, 4), c(2, RED, 5), c(3, RED, 6), c(4, GREEN, 3), c(5, RED, 9)], vec![c(9, BLUE, 9)]],
@@ -337,6 +434,16 @@ fn hand_sizes_are_fuzzy_for_others() {
     assert_eq!((v.players[1].cards, v.players[1].more), (5, true));
     g.players[1].hand.truncate(3);
     assert_eq!(g.view(0).players[1].cards, 3);
+}
+
+#[test]
+fn stack_heights_are_fuzzy() {
+    let pile = |n: u16| (0..n).map(|k| c(100 + k, RED, 9)).collect::<Vec<_>>();
+    let mut g = setup(vec![vec![c(1, RED, 9)], vec![c(2, BLUE, 9)]], vec![pile(4), pile(9)]);
+    g.stacks[1].cards.iter_mut().zip(200..).for_each(|(card, id)| card.id = id);
+    let v = g.view(0);
+    assert_eq!((v.stacks[0].cards, v.stacks[0].more), (4, false));
+    assert_eq!((v.stacks[1].cards, v.stacks[1].more), (5, true));
 }
 
 #[test]
@@ -401,6 +508,7 @@ fn simulate_many_games() {
                     Event::ReportEscaped { .. } => "smuggler escaped",
                     Event::ReportInnocent { .. } => "false reports",
                     Event::RpsNoResult { .. } => "rps 5 ties",
+                    Event::Swapped { removed: true, .. } => "12 takes a whole stack",
                     Event::Swapped { .. } => "12 swaps",
                     Event::Refilled { .. } => "refills",
                     Event::MissingBuuh { .. } => "missing buuh",

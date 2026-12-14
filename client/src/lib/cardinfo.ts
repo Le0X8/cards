@@ -11,7 +11,7 @@ export const CARD_INFO: Record<number, { name: string; does: string }> = {
 		does: 'The next player takes a random card from you, unless they stack a 3 on it. Then the player after them takes 2, and so on.'
 	},
 	4: { name: 'Red or yellow', does: 'Only red or yellow cards may be laid on it next.' },
-	5: { name: 'Everyone draws', does: 'Every other player draws a card.' },
+	5: { name: 'Everyone draws', does: 'Everyone draws a card, you too.' },
 	6: {
 		name: 'Run',
 		does: 'Lay lower cards with it as a run below it (5-6, 4-5-6, ...). Careful: a 7 on a 6 wins!'

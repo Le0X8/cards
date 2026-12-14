@@ -9,6 +9,10 @@ export type PlayerView = { cards: number; more: boolean; status: Status; reporte
 export type StackView = {
 	id: number;
 	top: Card;
+	/** Height of the stack, fuzzy like other players' hands: exact below 5, else rounded down. */
+	cards: number;
+	/** `cards` is rounded ("5+", "10+", ...). */
+	more: boolean;
 	/** Colors of up to 4 cards below the top, nearest first. */
 	below: number[];
 	closed: boolean;
@@ -74,7 +78,8 @@ export type GameEvent =
 	| { event: 'rps_round'; a: number; b: number; hand_a: Rps; hand_b: Rps; winner: number | null }
 	| { event: 'rps_no_result'; a: number; b: number }
 	| { event: 'gave_cards'; from: number; to: number; count: number }
-	| { event: 'swapped'; player: number; stack: number; closed: boolean }
+	/** `removed`: the player's hand was empty, so they took the whole stack and it's gone. */
+	| { event: 'swapped'; player: number; stack: number; closed: boolean; removed: boolean }
 	| { event: 'joker_color'; stack: number; color: number; random: boolean }
 	| { event: 'buuh'; player: number }
 	| { event: 'missing_buuh'; player: number }

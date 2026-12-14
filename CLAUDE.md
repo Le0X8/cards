@@ -39,9 +39,9 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
 - Stacks are open or closed, plus the drawing stack. At least 1 stack always stays open
 - Turn: lay a card or draw one; after drawing, lay any card or pass
 - Lay on the same color or value unless a card says otherwise
-- Cards: Joker = pick the color for the next card. 1 opens a new stack. 2 closes a stack. 3 = next player takes random card(s) from you, chains on the same stack. 4 = only red/yellow on top. 5 = everyone else draws. 6 = may bring a descending run below it. 7 on a 6 wins. 8 = exchange with a stack's top card. 9 = rock paper scissors, the winner gives 2 cards. 10 = can only be smuggled under other cards, reports evaluated at the smuggler's next turn. 11 = press "buuh" first. 12 = next player swaps hand with a stack. 13 = extra card on an unused stack, chains
-- Winning (0 cards or 7 on 6) puts you in invulnerable "pre-win" until your next turn, when smuggling reports are evaluated. Play continues until 1 player is left
-- Hidden info: hand sizes are fuzzy (exact below 5, otherwise 5 card backs + "5+", "10+", ...). The server knows everything and must not leak hidden info (hand contents, smuggled 10s, exact hand sizes) to clients
+- Cards: Joker = pick the color for the next card. 1 opens a new stack. 2 closes a stack. 3 = next player takes random card(s) from you, chains on the same stack. 4 = only red/yellow on top. 5 = everyone draws, its player too (so it can't be the last card). 6 = may bring a descending run below it. 7 on a 6 wins. 8 = exchange with a stack's top card. 9 = rock paper scissors, the winner gives 2 cards. 10 = can only be smuggled under other cards, reports evaluated at the smuggler's next turn. 11 = press "buuh" first. 12 = next player swaps hand with a stack. 13 = extra card on an unused stack, chains; the turn ends by itself when no card fits
+- Winning (0 cards or 7 on 6) puts you in "pre-win" until your next turn, when smuggling reports are evaluated. 3s and 5s skip pre-win players, 9s and 12s still hit them: getting cards from those (or being caught smuggling) pulls them back into the game. A 12 on an empty hand hands over the whole stack, which disappears. Play continues until 1 player is left
+- Hidden info: hand sizes are fuzzy (exact below 5, otherwise 5 card backs + "5+", "10+", ...). The server knows everything and must not leak hidden info (hand contents, smuggled 10s, exact hand sizes and stack heights) to clients
 
 ## App behavior
 
@@ -59,7 +59,7 @@ An online multiplayer card game the user invented with friends. `rules.md` holds
 - A room goes Lobby -> Playing -> Ended (`Stage` in `net.rs`). Ended keeps the final state and results (players who reconnect get them again) until the host sends `restart` (or 10 minutes pass). `restart` (also allowed while playing, it ends the game) reopens the lobby with the same code; everyone still connected comes along with the same id and token, the rest are let go. Players who leave after a game are marked `left`, not removed, so seat indices stay valid
 - Host: `transfer_host` at any stage. When the host leaves or gets kicked (or disconnects after the game), the role passes to the next player in join order, preferring connected ones; clients learn about it from the `host` message and the `host` field of `lobby`/`game`
 - No chat: "buuh" is the only signal (rate-limited)
-- Stacks show only the top card fully; for up to 4 cards below, only colors are sent. Exact stack heights are never sent. The drawing stack size (`draw_count`) and what would refill it (`refill`) are sent, so players know when it's exhausted
+- Stacks show only the top card fully; for up to 4 cards below, only colors are sent. Stack heights are sent fuzzy like hand sizes (`fuzzy` in `game.rs`), never exact. The drawing stack size (`draw_count`) and what would refill it (`refill`) are sent, so players know when it's exhausted
 
 ## Debugging
 
