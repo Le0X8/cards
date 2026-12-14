@@ -25,6 +25,8 @@ export function describe(e: GameEvent, name: (p: number) => string): string | nu
 			return 'A stack got closed';
 		case 'three_chain':
 			return `${name(e.target)} must take ${plural(e.count, 'card')} from ${name(e.from)}`;
+		case 'five_chain':
+			return `Everyone draws ${plural(e.count, 'card')}, unless ${name(e.target)} stacks a 5`;
 		case 'took_cards':
 			return `${name(e.player)} took ${plural(e.count, 'card')} from ${name(e.from)}`;
 		case 'rps_started':
@@ -48,6 +50,8 @@ export function describe(e: GameEvent, name: (p: number) => string): string | nu
 			return `${name(e.player)}: BUUH!`;
 		case 'missing_buuh':
 			return `${name(e.player)} forgot to say buuh!`;
+		case 'reversed':
+			return `Play goes ${e.clockwise ? 'clockwise' : 'counter-clockwise'} now`;
 		case 'reported':
 			return `${name(e.reporter)} reported ${name(e.target)} for smuggling`;
 		case 'report_guilty':
@@ -85,6 +89,7 @@ export const IMPORTANT: ReadonlySet<GameEvent['event']> = new Set([
 	'report_innocent',
 	'report_escaped',
 	'missing_buuh',
+	'reversed',
 	'swapped',
 	'rps_round',
 	'rps_no_result',

@@ -28,6 +28,7 @@
 		Hand as HandIcon,
 		HandFist,
 		HandGrab,
+		Layers,
 		History,
 		Lightbulb,
 		LightbulbOff,
@@ -198,8 +199,10 @@
 		switch (phase.kind) {
 			case 'turn':
 				if (!myTurn) return `${name(phase.player)}'s turn`;
+				if (phase.debt?.value === 5)
+					return `Let everyone draw ${plural(phase.debt.count, 'card')}, or stack a 5 on the same stack`;
 				if (phase.debt)
-					return `Take ${phase.debt.count} card${phase.debt.count === 1 ? '' : 's'} from ${name(phase.debt.from)}, or stack a 3 on the same stack`;
+					return `Take ${plural(phase.debt.count, 'card')} from ${name(phase.debt.from)}, or stack a 3 on the same stack`;
 				if (phase.chain) return 'Lay another card on a different stack, or pass';
 				if (phase.drawn) return 'Lay any card, or pass';
 				return 'Your turn: lay a card or draw';
@@ -285,7 +288,13 @@
 				if (fits.has('new')) lines.push(ok('Opens a new stack right now'));
 				else if (fits.size) lines.push(ok(`Fits on ${plural(fits.size, 'stack')} right now`));
 				else if (phase.debt)
-					lines.push(no('First take the cards, or stack a 3 on the glowing stack'));
+					lines.push(
+						no(
+							phase.debt.value === 5
+								? 'First let everyone draw, or stack a 5 on the glowing stack'
+								: 'First take the cards, or stack a 3 on the glowing stack'
+						)
+					);
 				else lines.push(no("Doesn't fit on any stack right now"));
 			}
 			if (card.value === 11 && !phase.buuh) lines.push(warning('Press Buuh! before laying it'));
@@ -310,7 +319,14 @@
 	function describeStack(stack: StackView): TipContent {
 		const top = stack.top;
 		const lines: TipLine[] = [];
-		if (stack.closed) lines.push(no('Closed: nothing can be laid here'));
+		if (stack.closed)
+			lines.push(
+				no(
+					stack.top.value === 100 && stack.wish
+						? `Closed: only a joker can be laid here (the ${COLOR_NAMES[stack.wish]} wish stays, but the stack stays closed)`
+						: 'Closed: only a joker can be laid here (it stays closed)'
+				)
+			);
 		else if (top.value === 100)
 			lines.push(
 				stack.wish
@@ -360,11 +376,13 @@
 			return 'You can keep watching. The game ends when only one player is left.';
 		// In pre-win you may still have to play rock paper scissors (and give cards).
 		if (myStatus === 'pre_win' && !rpsMine && !giving)
-			return "If nobody catches you smuggling before your next turn, you've won. Watch out: a 9 or 12 from the player before you can still pull you back into the game.";
+			return "If nobody catches you smuggling before your next turn, you've won. Watch out: a 9 or 12 from the player before you can still pull you back into the game, and so can a 3 or 5 if your hand is empty.";
 		if (myStatus !== 'active' && myStatus !== 'pre_win') return null;
 		switch (phase.kind) {
 			case 'turn': {
 				if (!myTurn) return waitingTips[phase.player % waitingTips.length];
+				if (phase.debt?.value === 5)
+					return `Click "Everyone draws" to make everyone draw ${plural(phase.debt.count, 'card')} and then play normally, or lay a 5 on the glowing stack to pass it on with twice as many cards.`;
 				if (phase.debt)
 					return `Click "Take" to take ${plural(phase.debt.count, 'random card')} from ${name(phase.debt.from)} and then play normally, or lay a 3 on the glowing stack to pass it on with one more card.`;
 				if (phase.chain)
@@ -579,8 +597,12 @@
 		<div
 			class="mx-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl bg-black/40 px-3 py-1.5 text-sm sm:rounded-full sm:px-4 sm:text-base"
 		>
-			<span class="flex items-center gap-1 text-white/60" title="Turn counter">
-				<RotateCw size={14} /> Turn {view.round}
+			<span
+				class="flex items-center gap-1 text-white/60"
+				title={`Turn counter. Play goes ${view.clockwise ? 'clockwise' : 'counter-clockwise'}.`}
+			>
+				{#if view.clockwise}<RotateCw size={14} />{:else}<RotateCcw size={14} />{/if}
+				Turn {view.round}
 			</span>
 			<span class={['text-center font-semibold', awaits(me) && 'text-amber-300']}>{banner}</span>
 			{#if awaits(me) || phase.kind !== 'over'}
@@ -668,7 +690,11 @@
 					class="flex btn-primary items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm sm:px-4 sm:py-2 sm:text-base"
 					onclick={() => conn.action({ kind: 'take' })}
 				>
-					<HandGrab size={16} /> Take {turn?.debt?.count} from {name(turn?.debt?.from ?? 0)}
+					{#if turn?.debt?.value === 5}
+						<Layers size={16} /> Everyone draws {turn.debt.count}
+					{:else}
+						<HandGrab size={16} /> Take {turn?.debt?.count} from {name(turn?.debt?.from ?? 0)}
+					{/if}
 				</button>
 			{/if}
 			<button

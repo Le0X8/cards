@@ -175,7 +175,7 @@ fn decide(view: &Value, rng: &mut StdRng, cheat: bool) -> Option<Vec<Value>> {
             }
             if !phase["debt"].is_null() {
                 let stack = &phase["debt"]["stack"];
-                return Some(vec![match hand.iter().find(|c| c.value == 3) {
+                return Some(vec![match hand.iter().find(|c| Some(c.value as u64) == phase["debt"]["value"].as_u64()) {
                     Some(three) if rng.random_bool(0.5) => json!({"kind": "play", "cards": [three.id], "stack": stack}),
                     _ => json!({"kind": "take"}),
                 }]);
@@ -191,7 +191,7 @@ fn decide(view: &Value, rng: &mut StdRng, cheat: bool) -> Option<Vec<Value>> {
                 }
                 for s in stacks {
                     let id = s["id"].as_u64().unwrap();
-                    if s["closed"] == true || (chain && used.contains(&id)) {
+                    if (s["closed"] == true && !card.is_joker()) || (chain && used.contains(&id)) {
                         continue;
                     }
                     let top: Card = serde_json::from_value(s["top"].clone()).unwrap();

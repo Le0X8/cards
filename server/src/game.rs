@@ -170,9 +170,12 @@ impl Stack {
     }
 }
 
-/// Cards owed because of a chain of 3s.
+/// An open chain of 3s (cards the target has to take from `from`) or 5s (cards everyone has to draw).
+/// The target either takes / lets everyone draw, or stacks the same value on the same stack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Debt {
+    /// 3 or 5.
+    pub value: u8,
     pub count: u32,
     pub from: usize,
     pub stack: StackId,
@@ -270,6 +273,8 @@ pub enum Event {
     Exchanged { player: usize, stack: StackId, laid: Card, took: Card },
     StackClosed { stack: StackId },
     ThreeChain { from: usize, target: usize, count: u32 },
+    /// A 5 was laid: unless `target` stacks another 5, everyone draws `count` cards.
+    FiveChain { from: usize, target: usize, count: u32 },
     TookCards { player: usize, from: usize, count: usize },
     RpsStarted { a: usize, b: usize },
     RpsRound { a: usize, b: usize, hand_a: Rps, hand_b: Rps, winner: Option<usize> },
@@ -280,6 +285,8 @@ pub enum Event {
     JokerColor { stack: StackId, color: u8, random: bool },
     Buuh { player: usize },
     MissingBuuh { player: usize },
+    /// The direction of play changed (after a forgotten "buuh").
+    Reversed { clockwise: bool },
     Reported { reporter: usize, target: usize },
     ReportGuilty { target: usize, returned: usize, penalty: usize },
     ReportEscaped { target: usize },
@@ -320,6 +327,8 @@ pub struct Game {
     pending_debt: Option<Debt>,
     /// Turn counter: goes up whenever the round's first player is at their turn again.
     pub round: u32,
+    /// Play goes clockwise (up the seat indices) unless a forgotten "buuh" reversed it.
+    pub clockwise: bool,
     /// Whose turn starts a new round (moves on when that player leaves the game).
     round_starter: usize,
     won_order: Vec<usize>,
@@ -376,6 +385,7 @@ impl Game {
             timer_epoch: 0,
             pending_debt: None,
             round: 0,
+            clockwise: true,
             round_starter: current,
             won_order: Vec::new(),
             kicked_order: Vec::new(),
@@ -507,12 +517,18 @@ impl Game {
     }
 
     /// The next player clockwise who is still in the game.
-    fn next_in_game(&self, p: usize) -> Option<usize> {
+    /// The seat `k` places after `p` in the current direction of play.
+    fn seat_after(&self, p: usize, k: usize) -> usize {
         let n = self.players.len();
-        (1..n).map(|k| (p + k) % n).find(|&i| self.players[i].status.in_game())
+        if self.clockwise { (p + k) % n } else { (p + n - k % n) % n }
     }
 
-    /// The next player, if a 3 can hit them (pre-win players are immune).
+    fn next_in_game(&self, p: usize) -> Option<usize> {
+        let n = self.players.len();
+        (1..n).map(|k| self.seat_after(p, k)).find(|&i| self.players[i].status.in_game())
+    }
+
+    /// The next player, if they can answer a 3 (pre-win players can't; an empty-handed one takes right away).
     fn next_target(&self, p: usize) -> Option<usize> {
         self.next_in_game(p).filter(|&t| self.players[t].status == Status::Active)
     }
@@ -624,15 +640,21 @@ impl Game {
         for pl in &mut self.players {
             pl.reported_by.retain(|&r| r != p);
         }
-        if self.pending_debt.is_some_and(|d| d.from == p || d.target == p) {
-            self.pending_debt = None;
+        match self.pending_debt {
+            // A chain of 5s passes on to the next player.
+            Some(d) if d.value == 5 && d.target == p => self.pass_five(d, p),
+            Some(d) if d.value == 3 && (d.from == p || d.target == p) => self.pending_debt = None,
+            _ => {}
         }
         self.events.push(Event::Kicked { player: p });
 
         let involved = match self.phase.clone() {
             Phase::Over => return,
             Phase::Turn(t) => {
-                if t.debt.is_some_and(|d| d.from == p)
+                if let Some(d) = t.debt.filter(|d| d.value == 5 && was_current) {
+                    self.pass_five(d, p);
+                }
+                if t.debt.is_some_and(|d| d.value == 3 && d.from == p)
                     && let Phase::Turn(t) = &mut self.phase {
                         t.debt = None;
                     }
@@ -670,7 +692,7 @@ impl Game {
     fn act_draw(&mut self, p: usize) -> Result<(), Invalid> {
         let t = self.turn_of(p)?;
         if t.debt.is_some() {
-            return bad("take the cards or stack a 3 first");
+            return bad("take the cards or stack a 3, or let everyone draw or stack a 5, first");
         }
         if t.drawn || t.chain || t.played {
             return bad("you can't draw now");
@@ -684,7 +706,7 @@ impl Game {
     fn act_pass(&mut self, p: usize) -> Result<(), Invalid> {
         let t = self.turn_of(p)?;
         if t.debt.is_some() {
-            return bad("take the cards or stack a 3 first");
+            return bad("take the cards or stack a 3, or let everyone draw or stack a 5, first");
         }
         if !(t.drawn || t.chain) {
             return bad("lay or draw a card first");
@@ -734,7 +756,8 @@ impl Game {
             Some(id) => Some(self.stack_index(id).ok_or(Invalid("unknown stack".into()))?),
         };
         if let Some(i) = target {
-            if self.stacks[i].closed {
+            // A joker may go on a closed stack (which stays closed), nothing else.
+            if self.stacks[i].closed && !(cards.len() == 1 && cards[0].is_joker()) {
                 return bad("this stack is closed");
             }
             if t.chain && t.used.contains(&self.stacks[i].id) {
@@ -743,8 +766,8 @@ impl Game {
         }
         let responding = match &t.debt {
             Some(debt) => {
-                if cards.len() != 1 || cards[0].value != 3 || stack != Some(debt.stack) {
-                    return bad("take the cards or stack a 3 on the same stack");
+                if cards.len() != 1 || cards[0].value != debt.value || stack != Some(debt.stack) {
+                    return bad("take the cards / let everyone draw, or stack the same value on the same stack");
                 }
                 true
             }
@@ -801,11 +824,22 @@ impl Game {
             (buuh_ok, if responding { turn.debt.take() } else { None })
         };
         if !buuh_ok {
-            // Forgot to press "buuh": the card comes back, one penalty card, turn over.
+            // Forgot to press "buuh": the card comes back, one penalty card, and the direction of play
+            // reverses. With only 2 players left that means the same player has another turn.
             self.players[p].hand.extend(cards.iter().chain(&smuggle));
             self.events.push(Event::MissingBuuh { player: p });
             self.draw_cards(p, 1, DrawReason::Penalty);
-            self.end_move();
+            let in_game = self.players.iter().filter(|pl| pl.status.in_game()).count();
+            if in_game > 2 {
+                self.clockwise = !self.clockwise;
+                self.events.push(Event::Reversed { clockwise: self.clockwise });
+                self.end_move();
+            } else {
+                self.check_wins();
+                let round = self.round;
+                self.start_turn(p);
+                self.round = round;
+            }
             return;
         }
 
@@ -862,21 +896,21 @@ impl Game {
                 self.events.push(Event::StackClosed { stack: stack_id });
             }
             3 if !hand_empty => {
+                // Each 3 in a chain adds one card: 1, 2, 3, ...
                 let count = debt.map_or(1, |d| d.count + 1);
                 if let Some(target) = self.next_target(p) {
-                    self.pending_debt = Some(Debt { count, from: p, stack: stack_id, target });
+                    self.pending_debt = Some(Debt { value: 3, count, from: p, stack: stack_id, target });
                     self.events.push(Event::ThreeChain { from: p, target, count });
+                } else if let Some(target) = self.next_in_game(p).filter(|&t| self.players[t].hand.is_empty()) {
+                    // A pre-win player with an empty hand can't stack a 3: they take the cards right away.
+                    self.events.push(Event::ThreeChain { from: p, target, count });
+                    self.take_debt(target, Debt { value: 3, count, from: p, stack: stack_id, target });
                 }
             }
             5 => {
-                // Everyone draws, the player who laid it last (pre-win players are skipped).
-                let n = self.players.len();
-                for k in 1..=n {
-                    let i = (p + k) % n;
-                    if self.players[i].status == Status::Active {
-                        self.draw_cards(i, 1, DrawReason::Five);
-                    }
-                }
+                // Each 5 in a chain doubles the count: 1, 2, 4, 8, ...
+                let count = debt.map_or(1, |d| d.count.saturating_mul(2));
+                self.pass_five(Debt { value: 5, count, from: p, stack: stack_id, target: p }, p);
             }
             7 if prev_top.is_some_and(|c| c.value == 6) => {
                 self.players[p].seven_on_six = Some(top.id);
@@ -1040,7 +1074,7 @@ impl Game {
             .any(|card| targets.iter().any(|&stack| self.check_play(p, &[card.id], stack, &[]).is_ok()))
     }
 
-    /// A pre-win player got cards (from a 9, a 12 or a smuggling report) or lost their 7 on a 6 to an 8,
+    /// A pre-win player got cards (from a 3, a 9, a 12 or a smuggling report) or lost their 7 on a 6 to an 8,
     /// and is back in the game.
     fn pull_back(&mut self, p: usize) {
         if self.players[p].status == Status::PreWin {
@@ -1064,7 +1098,47 @@ impl Game {
         }
     }
 
+    /// Hands a chain of 5s to the next player after `after` who can stack a 5. If that is a pre-win
+    /// player with an empty hand (they can't), everyone draws right away.
+    fn pass_five(&mut self, debt: Debt, after: usize) {
+        self.pending_debt = None;
+        match self.next_hit_by_five(after) {
+            Some(target) if self.players[target].status == Status::Active => {
+                self.pending_debt = Some(Debt { target, ..debt });
+                self.events.push(Event::FiveChain { from: debt.from, target, count: debt.count });
+            }
+            _ => self.everyone_draws(debt),
+        }
+    }
+
+    /// The next player in the game a 5 affects: active, or in pre-win with an empty hand.
+    fn next_hit_by_five(&self, p: usize) -> Option<usize> {
+        let n = self.players.len();
+        (1..n).map(|k| self.seat_after(p, k)).find(|&i| self.hit_by_five(i))
+    }
+
+    fn hit_by_five(&self, i: usize) -> bool {
+        let pl = &self.players[i];
+        pl.status == Status::Active || (pl.status == Status::PreWin && pl.hand.is_empty())
+    }
+
+    /// A chain of 5s ends: everyone draws, the player who laid the last 5 last. Pre-win players with
+    /// an empty hand draw too (so a 5 can't be the last card) and are back in the game.
+    fn everyone_draws(&mut self, debt: Debt) {
+        let n = self.players.len();
+        for k in 1..=n {
+            let i = self.seat_after(debt.from, k);
+            if self.hit_by_five(i) && self.draw_cards(i, debt.count as usize, DrawReason::Five) > 0 {
+                self.pull_back(i);
+            }
+        }
+    }
+
     fn take_debt(&mut self, p: usize, debt: Debt) {
+        if debt.value == 5 {
+            self.everyone_draws(debt);
+            return;
+        }
         let from = debt.from;
         if self.players[from].status != Status::Active {
             return;
@@ -1076,6 +1150,9 @@ impl Game {
             self.players[p].hand.push(card);
         }
         self.events.push(Event::TookCards { player: p, from, count: n });
+        if n > 0 {
+            self.pull_back(p);
+        }
         self.check_wins();
     }
 
@@ -1278,11 +1355,10 @@ impl Game {
     fn start_turn(&mut self, p: usize) {
         self.current = p;
         // If the round's first player has left the game, the next one takes over.
-        if !self.players[self.round_starter].status.in_game() {
-            let n = self.players.len();
-            if let Some(next) = (1..n).map(|k| (self.round_starter + k) % n).find(|&i| self.players[i].status.in_game()) {
-                self.round_starter = next;
-            }
+        if !self.players[self.round_starter].status.in_game()
+            && let Some(next) = self.next_in_game(self.round_starter)
+        {
+            self.round_starter = next;
         }
         if p == self.round_starter {
             self.round += 1;
@@ -1290,7 +1366,7 @@ impl Game {
         let debt = self
             .pending_debt
             .take()
-            .filter(|d| d.target == p && self.players[d.from].status == Status::Active);
+            .filter(|d| d.target == p && (d.value == 5 || self.players[d.from].status == Status::Active));
         self.phase = Phase::Turn(Turn { debt, ..Turn::default() });
         self.events.push(Event::TurnStarted { player: p });
         self.bump(true);
@@ -1367,6 +1443,7 @@ impl Game {
             ranking: self.ranking.clone(),
             draw_count: self.draw_pile.len(),
             round: self.round,
+            clockwise: self.clockwise,
             refill: self.refill_kind(),
         }
     }
@@ -1392,6 +1469,8 @@ pub struct View {
     pub refill: Refill,
     /// The turn counter: 1 at the start, +1 whenever the first player is at their turn again.
     pub round: u32,
+    /// Direction of play: clockwise means up the seat indices.
+    pub clockwise: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

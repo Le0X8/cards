@@ -18,7 +18,8 @@ export type StackView = {
 	closed: boolean;
 	wish: number | null;
 };
-export type Debt = { count: number; from: number; stack: number };
+/** An open chain of 3s (take `count` cards from `from`) or 5s (everyone draws `count`). */
+export type Debt = { value: 3 | 5; count: number; from: number; stack: number };
 
 export type PhaseView =
 	| {
@@ -59,6 +60,8 @@ export type View = {
 	refill: 'closed_stacks' | 'stack' | 'nothing';
 	/** Turn counter: 1 at the start, +1 whenever the first player is at their turn again. */
 	round: number;
+	/** Direction of play: clockwise means up the seat indices (reversed by a forgotten buuh). */
+	clockwise: boolean;
 };
 
 export type GameEvent =
@@ -73,6 +76,7 @@ export type GameEvent =
 	| { event: 'exchanged'; player: number; stack: number; laid: Card; took: Card }
 	| { event: 'stack_closed'; stack: number }
 	| { event: 'three_chain'; from: number; target: number; count: number }
+	| { event: 'five_chain'; from: number; target: number; count: number }
 	| { event: 'took_cards'; player: number; from: number; count: number }
 	| { event: 'rps_started'; a: number; b: number }
 	| { event: 'rps_round'; a: number; b: number; hand_a: Rps; hand_b: Rps; winner: number | null }
@@ -83,6 +87,7 @@ export type GameEvent =
 	| { event: 'joker_color'; stack: number; color: number; random: boolean }
 	| { event: 'buuh'; player: number }
 	| { event: 'missing_buuh'; player: number }
+	| { event: 'reversed'; clockwise: boolean }
 	| { event: 'reported'; reporter: number; target: number }
 	| { event: 'report_guilty'; target: number; returned: number; penalty: number }
 	| { event: 'report_escaped'; target: number }

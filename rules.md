@@ -9,7 +9,7 @@ Get rid of all the cards in your hand. The first player to do so finishes in fir
 - The game is for 2 or more players. You need one deck for every 2 players (rounded up). A deck has 52 cards in 4 colors (red, yellow, green and blue) with values from 1 to 13, plus 2 jokers.
 - Take out one **1** and lay it face up on the table. This is the first stack.
 - Deal 8 cards to every player. The remaining cards form the drawing stack.
-- A random player goes first, and play continues clockwise.
+- A random player goes first, and play continues clockwise (until a forgotten buuh reverses it, see the 11).
 
 ## What you can see
 
@@ -30,14 +30,15 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 
 - You can lay a card on an open stack if the top card has the **same color or the same value**.
 - Some cards change this rule (see below).
-- You can't lay anything on a closed stack.
+- You can't lay anything on a closed stack, except a joker.
 - There is always at least one open stack.
 
 ## The cards
 
 ### Joker (X): Wish a color
 
-- You can lay a joker on any open stack, even on a 4 or on another joker.
+- You can lay a joker on any stack, even on a 4, on another joker or on a closed stack.
+- On a closed stack you still pick a color, but the stack stays closed: only another joker can follow there.
 - You pick a color, and the next card on this stack must have that color. If the joker was your last card, the color is picked at random.
 
 ### 1: New stack
@@ -46,16 +47,17 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 
 ### 2: Close
 
-- A 2 closes the stack you lay it on. No more cards can be laid on that stack.
+- A 2 closes the stack you lay it on. No more cards can be laid on that stack, except jokers.
 - You can't lay a 2 on the last open stack.
 
 ### 3: Steal
 
 - The next player takes 1 random card from your hand.
-- They can avoid this by laying a 3 on the same stack. Then the player after them has to take 2 random cards from them instead, and so on: each 3 in the chain adds one more card.
+- They can avoid this by laying a 3 on the same stack. Then the player after them has to take 2 random cards from them instead, and so on: each 3 in the chain adds one more card (1, 2, 3, ...).
 - If a player has fewer cards than they have to give, all of their cards are taken.
 - After taking the cards, the player plays their turn as usual. If they lay a 3 now, it starts a new chain.
 - If a 3 is your last card, it has no effect.
+- If the next player is in pre-win because their hand is empty (see Winning), they take the cards right away and are back in the game. A player in pre-win because of a 7 on a 6 isn't affected.
 
 ### 4: Warm or cold
 
@@ -64,8 +66,10 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 
 ### 5: Everyone draws
 
-- Every player draws a card, including you. Players in pre-win don't draw.
-- Because you draw too, you can't finish with a 5 as your last card (unless the drawing stack has no cards left to give).
+- Every player draws a card, including you.
+- The next player can stack a 5 on the same stack instead. Then the player after them can stack another one, and so on: each 5 in the chain doubles the number of cards everyone draws (1, 2, 4, 8, ...).
+- As soon as a player doesn't stack a 5, everyone draws, starting with the player after the one who laid the last 5 (who draws last). Then that player plays their turn as usual. If they lay a 5 now, it starts a new chain.
+- Players in pre-win don't draw, except those with an empty hand: they draw and are back in the game. So you can't finish with a 5 as your last card (unless the drawing stack has no cards left to give).
 
 ### 6: Run
 
@@ -107,6 +111,8 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 ### 11: Buuh
 
 - Press **Buuh!** before laying an 11. If you forget, the 11 goes back into your hand, you draw a penalty card, and your turn ends.
+- On top of that, the direction of play reverses: clockwise becomes counter-clockwise and the other way around. Everything that affects "the next player" follows the new direction.
+- If only 2 players are left in the game, you get another turn instead.
 
 ### 12: Swap
 
@@ -133,7 +139,7 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 ## Winning
 
 - You meet the winning condition when your hand is empty (this can also happen during someone else's turn, for example because of a 3 or rock paper scissors) or when you lay a 7 on a 6.
-- You're then in **pre-win** until your next turn, so that any reports against you can still be checked. While you're in pre-win, 3s and 5s don't affect you, and you can't report other players. A 9 or 12 still affects you: if it gives you cards, you're back in the game. If you won with a 7 on a 6 and someone takes that 7 with an 8, you're back in the game too.
+- You're then in **pre-win** until your next turn, so that any reports against you can still be checked. While you're in pre-win, you can't report other players. A 9 or 12 still affects you, and so do 3s and 5s if your hand is empty: if it gives you cards, you're back in the game. If you won with a 7 on a 6 and someone takes that 7 with an 8, you're back in the game too.
 - At the start of your next turn, if you weren't caught smuggling, you've won and leave the game. Any cards still in your hand go to the bottom of the drawing stack. If you were caught, you're back in the game.
 
 ## Online play

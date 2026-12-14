@@ -54,7 +54,12 @@ export function validTargets(view: View, selected: Card[]): Set<Target> {
 	if (phase.debt) {
 		const debt = phase.debt;
 		const stack = usable.find((s) => s.id === debt.stack);
-		if (cards.length === 1 && top.value === 3 && stack && canLayOn(top, stack.top, stack.wish)) {
+		if (
+			cards.length === 1 &&
+			top.value === debt.value &&
+			stack &&
+			canLayOn(top, stack.top, stack.wish)
+		) {
 			result.add(stack.id);
 		}
 		return result;
@@ -68,6 +73,11 @@ export function validTargets(view: View, selected: Card[]): Set<Target> {
 	}
 	if (top.value === 1) {
 		result.add('new');
+		return result;
+	}
+	// A joker may also go on a closed stack (which stays closed).
+	if (top.value === JOKER) {
+		for (const s of view.stacks) if (!(phase.chain && phase.used.includes(s.id))) result.add(s.id);
 		return result;
 	}
 	for (const s of usable) {

@@ -165,6 +165,57 @@ fn threes_chain_and_take() {
 }
 
 #[test]
+fn stacked_threes_add_up() {
+    let mut g = setup(
+        vec![
+            vec![c(1, RED, 3), c(10, RED, 9)],
+            vec![c(2, BLUE, 3), c(20, BLUE, 9)],
+            vec![c(3, GREEN, 3), c(30, GREEN, 9), c(31, GREEN, 9), c(32, GREEN, 9), c(33, GREEN, 9), c(34, GREEN, 9)],
+            vec![c(40, YELLOW, 9)],
+        ],
+        vec![vec![c(4, RED, 5)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    play(&mut g, 1, &[2], Some(0)).unwrap();
+    play(&mut g, 2, &[3], Some(0)).unwrap();
+    let Phase::Turn(t) = &g.phase else { panic!() };
+    assert_eq!(t.debt.unwrap().count, 3, "1, 2, 3");
+    g.apply(3, Action::Take).unwrap();
+    assert_eq!(g.players[3].hand.len(), 4);
+    assert_eq!(g.players[2].hand.len(), 2);
+}
+
+#[test]
+fn three_pulls_back_an_empty_handed_prewin_player() {
+    let mut g = setup(
+        vec![vec![c(1, RED, 7)], vec![c(2, BLUE, 9)], vec![c(3, RED, 3), c(30, GREEN, 9)]],
+        vec![vec![c(4, RED, 5)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(g.players[0].status, Status::PreWin);
+    g.apply(1, Action::Draw).unwrap();
+    g.apply(1, Action::Pass).unwrap();
+    play(&mut g, 2, &[3], Some(0)).unwrap();
+    assert_eq!(g.players[0].hand, vec![c(30, GREEN, 9)], "took the card right away");
+    assert_eq!(g.players[0].status, Status::Active);
+    assert_eq!(g.current, 0, "plays on instead of winning");
+    let Phase::Turn(t) = &g.phase else { panic!() };
+    assert!(t.debt.is_none());
+
+    // a pre-win player who still has cards (7 on 6) is skipped by 3s
+    let mut g = setup(
+        vec![vec![c(1, RED, 7), c(10, BLUE, 9)], vec![c(2, BLUE, 9)], vec![c(3, RED, 3), c(30, GREEN, 9)]],
+        vec![vec![c(4, RED, 6)], vec![c(5, RED, 1)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    g.apply(1, Action::Draw).unwrap();
+    g.apply(1, Action::Pass).unwrap();
+    play(&mut g, 2, &[3], Some(1)).unwrap();
+    assert_eq!(g.players[2].hand.len(), 1, "nobody took a card");
+    assert_eq!(g.players[0].status, Status::Won);
+}
+
+#[test]
 fn last_card_three_has_no_effect() {
     let mut g = setup(vec![vec![c(1, RED, 3)], vec![c(2, BLUE, 9)], vec![c(3, BLUE, 9)]], vec![vec![c(4, RED, 5)]]);
     play(&mut g, 0, &[1], Some(0)).unwrap();
@@ -177,8 +228,11 @@ fn last_card_three_has_no_effect() {
 fn five_makes_everyone_draw_so_it_cant_be_the_last_card() {
     let mut g = setup(vec![vec![c(1, RED, 5)], vec![c(2, BLUE, 9)], vec![c(3, BLUE, 9)]], vec![vec![c(4, RED, 9)]]);
     play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(g.players[0].status, Status::PreWin, "for now");
+    assert!(g.apply(1, Action::Draw).is_err(), "let everyone draw or stack a 5 first");
+    g.apply(1, Action::Take).unwrap();
     assert_eq!(g.players.iter().map(|p| p.hand.len()).collect::<Vec<_>>(), vec![1, 2, 2]);
-    assert_eq!(g.players[0].status, Status::Active);
+    assert_eq!(g.players[0].status, Status::Active, "pulled back by the 5");
     let drew: Vec<usize> = g
         .drain_events()
         .into_iter()
@@ -188,6 +242,44 @@ fn five_makes_everyone_draw_so_it_cant_be_the_last_card() {
         })
         .collect();
     assert_eq!(drew, vec![1, 2, 0], "clockwise from the next player, the 5's player last");
+}
+
+#[test]
+fn stacked_fives_double() {
+    let mut g = setup(
+        vec![
+            vec![c(1, RED, 5), c(10, RED, 9)],
+            vec![c(2, BLUE, 5), c(20, BLUE, 9)],
+            vec![c(3, GREEN, 5), c(30, GREEN, 9)],
+            vec![c(40, YELLOW, 9)],
+        ],
+        vec![vec![c(4, RED, 9)], vec![c(5, BLUE, 1)]],
+    );
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert!(play(&mut g, 1, &[2], Some(1)).is_err(), "only on the same stack");
+    assert!(play(&mut g, 1, &[20], Some(1)).is_err(), "only a 5");
+    play(&mut g, 1, &[2], Some(0)).unwrap();
+    play(&mut g, 2, &[3], Some(0)).unwrap();
+    let Phase::Turn(t) = &g.phase else { panic!() };
+    assert_eq!((t.debt.unwrap().value, t.debt.unwrap().count), (5, 4), "1, 2, 4");
+    g.apply(3, Action::Take).unwrap();
+    assert_eq!(g.players.iter().map(|p| p.hand.len()).collect::<Vec<_>>(), vec![5, 5, 5, 5]);
+    g.apply(3, Action::Draw).unwrap();
+}
+
+#[test]
+fn jokers_go_on_closed_stacks_which_stay_closed() {
+    let mut g = setup(
+        vec![vec![c(1, 0, 100), c(2, RED, 9)], vec![c(3, BLUE, 9)]],
+        vec![vec![c(4, RED, 9)], vec![c(5, BLUE, 2)]],
+    );
+    g.stacks[1].closed = true;
+    assert!(play(&mut g, 0, &[2], Some(1)).is_err(), "nothing else goes on a closed stack");
+    play(&mut g, 0, &[1], Some(1)).unwrap();
+    g.apply(0, Action::Color { color: GREEN }).unwrap();
+    assert!(g.stacks[1].closed);
+    assert_eq!(g.stacks[1].wish, Some(GREEN));
+    assert_eq!(g.current, 1);
 }
 
 #[test]
@@ -202,6 +294,7 @@ fn seven_on_six_wins_and_prewin_is_safe_from_fives() {
     // a 5 doesn't reach the pre-win player
     g.stacks[0].cards.push(c(7, RED, 9));
     play(&mut g, 1, &[3], Some(0)).unwrap();
+    g.apply(2, Action::Take).unwrap();
     assert_eq!(g.players[0].hand.len(), 2);
     assert_eq!(g.players[1].hand.len(), 2, "the player who laid the 5 draws too");
     assert_eq!(g.players[2].hand.len(), 2);
@@ -291,15 +384,39 @@ fn smuggled_ten_that_left_its_stack_escapes() {
 }
 
 #[test]
-fn eleven_needs_buuh() {
-    let mut g = setup(vec![vec![c(1, RED, 11), c(2, RED, 9)], vec![c(4, BLUE, 9), c(5, RED, 11)]], vec![vec![c(6, RED, 5)]]);
+fn eleven_needs_buuh_or_the_direction_reverses() {
+    let mut g = setup(
+        vec![vec![c(1, RED, 11), c(2, RED, 9)], vec![c(4, BLUE, 9)], vec![c(5, RED, 11), c(3, GREEN, 9)]],
+        vec![vec![c(6, RED, 5)]],
+    );
     play(&mut g, 0, &[1], Some(0)).unwrap();
     assert_eq!(g.players[0].hand.len(), 3, "11 back plus a penalty card");
     assert_eq!(g.stacks[0].top().id, 6);
-    assert_eq!(turn_player(&g), Some(1));
-    g.buuh(1);
-    play(&mut g, 1, &[5], Some(0)).unwrap();
+    assert!(!g.clockwise);
+    assert!(g.drain_events().iter().any(|e| matches!(e, Event::Reversed { clockwise: false })));
+    assert_eq!(turn_player(&g), Some(2), "counter-clockwise now");
+    g.buuh(2);
+    play(&mut g, 2, &[5], Some(0)).unwrap();
     assert_eq!(g.stacks[0].top().id, 5);
+    assert_eq!(turn_player(&g), Some(1));
+    // forgetting again turns it back
+    let mut g2 = g.clone();
+    g2.apply(1, Action::Draw).unwrap();
+    g2.apply(1, Action::Pass).unwrap();
+    assert_eq!(turn_player(&g2), Some(0));
+}
+
+#[test]
+fn eleven_without_buuh_gives_another_turn_with_two_players() {
+    let mut g = setup(vec![vec![c(1, RED, 11), c(2, RED, 9)], vec![c(4, BLUE, 9)]], vec![vec![c(6, RED, 5)]]);
+    let round = g.round;
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(g.players[0].hand.len(), 3);
+    assert_eq!(turn_player(&g), Some(0), "another turn");
+    assert_eq!(g.round, round, "not a new round");
+    g.buuh(0);
+    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert_eq!(turn_player(&g), Some(1));
 }
 
 #[test]
