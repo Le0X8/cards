@@ -19,7 +19,7 @@
 	import { cardSection } from '#lib/rulesdoc';
 	import type { Card as CardType, GameMsg, Rps, StackView } from '#lib/types';
 	import { no, ok, tip, ui, warning, type TipContent, type TipLine } from '#lib/ui.svelte';
-	import { fade } from 'svelte/transition';
+	import { fade, fly } from 'svelte/transition';
 	import {
 		Coffee,
 		CopyPlus,
@@ -54,6 +54,7 @@
 			.map((id) => view.hand.find((c) => c.id === id))
 			.filter((c): c is CardType => c !== undefined)
 	);
+	const AUTO_MOVE_MS = 800;
 	let waiting = $derived(conn.sentEpoch === view.epoch);
 
 	let afk = $derived(game.seats[me]?.afk ?? false);
@@ -73,6 +74,31 @@
 	let giving = $derived(phase.kind === 'give' && phase.winner === me && !waiting && !afk);
 
 	let targets = $derived(waiting ? new Set<Target>() : validTargets(view, selectedCards));
+
+	/** Nothing in the hand fits anywhere: the turn can only go on by drawing (or passing after it). */
+	let stuck = $derived(
+		myTurn &&
+			!waiting &&
+			!!turn &&
+			!turn.debt &&
+			!turn.chain &&
+			!turn.played &&
+			!view.hand.some((c) => c.value !== 10 && validTargets(view, [c]).size > 0)
+	);
+	/** Draw automatically when no card fits, and pass when the drawn card doesn't fit either. */
+	let autoEpoch = -1;
+	$effect(() => {
+		if (!stuck || !turn) return;
+		const epoch = view.epoch;
+		const kind = turn.drawn ? 'pass' : 'draw';
+		if (autoEpoch === epoch) return;
+		// A short pause, so you can see what's happening.
+		const timer = setTimeout(() => {
+			autoEpoch = epoch;
+			conn.action({ kind });
+		}, AUTO_MOVE_MS);
+		return () => clearTimeout(timer);
+	});
 
 	/** Opponents clockwise from your left, spread over an arc above the table. */
 	let opponents = $derived.by(() => {
@@ -364,8 +390,8 @@
 				if (anyFits)
 					return `Click a card that isn't greyed out, then a glowing stack.${dry ? " The drawing stack is empty and can't be refilled, drawing gives you nothing." : ' Or click the drawing stack to draw.'}${tens}`;
 				return dry
-					? "None of your cards fit, and the drawing stack is empty with nothing to refill it. Click Draw (you'll get nothing), then Pass."
-					: 'None of your cards fit right now: click the drawing stack to draw a card.';
+					? 'None of your cards fit, and the drawing stack is empty with nothing to refill it, so you draw nothing and pass.'
+					: 'None of your cards fit right now, so you draw a card automatically.';
 			}
 			case 'joker_color':
 				return phase.player === me ? 'Pick the color the next card on your joker must have.' : null;
@@ -423,6 +449,20 @@
 				{/each}
 			</div>
 		{/if}
+		<!-- Important events, highlighted above the table for a few seconds -->
+		<div
+			class="pointer-events-none absolute top-[40%] left-1/2 z-50 flex w-[min(90%,32rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5"
+		>
+			{#each conn.highlights as h (h.id)}
+				<div
+					class="rounded-full bg-amber-300 px-4 py-1.5 text-center text-sm font-semibold text-zinc-900 shadow-xl sm:text-base"
+					in:fly={{ y: -12, duration: 250 }}
+					out:fade={{ duration: 300 }}
+				>
+					{h.text}
+				</div>
+			{/each}
+		</div>
 		{#each narrow ? [] : opponents as o (o.seat)}
 			<Seat
 				seat={o.seat}

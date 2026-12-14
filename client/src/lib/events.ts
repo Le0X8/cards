@@ -75,6 +75,22 @@ export function describe(e: GameEvent, name: (p: number) => string): string | nu
 	}
 }
 
+/** Events that are also highlighted above the table, not only written to the log. */
+export const IMPORTANT: ReadonlySet<GameEvent['event']> = new Set([
+	'pre_win',
+	'pulled_back',
+	'won',
+	'kicked',
+	'report_guilty',
+	'report_innocent',
+	'report_escaped',
+	'missing_buuh',
+	'swapped',
+	'rps_round',
+	'rps_no_result',
+	'refilled'
+]);
+
 /** Whether an event is about player `me`. */
 export function involves(e: GameEvent, me: number): boolean {
 	const fields = e as Record<string, unknown>;

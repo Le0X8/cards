@@ -2,12 +2,14 @@
 
 import { choreograph } from './choreo';
 import { cardLabel, info, warn } from './debug';
-import { describe, involves } from './events';
+import { describe, IMPORTANT, involves } from './events';
 import type { Action, ClientMsg, GameMsg, LobbyMsg, RankEntry, ServerMsg } from './types';
 
 export type LogEntry = { id: number; text: string; kind: 'turn' | 'mine' | 'other' };
 
 const TOKEN_KEY = 'cards-token';
+/** How long an important event stays highlighted above the table. */
+const HIGHLIGHT_MS = 4500;
 const BUUH_SHOWN_MS = 1500;
 /** If the server doesn't answer an action within this time, the buttons are unlocked again. */
 const ACTION_TIMEOUT_MS = 4000;
@@ -57,6 +59,8 @@ class Connection {
 	/** The epoch of the last action sent, to avoid sending twice for the same state. */
 	sentEpoch = $state(-1);
 	log = $state<LogEntry[]>([]);
+	/** Important events currently highlighted above the table. */
+	highlights = $state<LogEntry[]>([]);
 	/** Seats that just said "buuh". */
 	buuhs = $state<Record<number, boolean>>({});
 	/** An invite link in the address bar is only used once (not again after leaving). */
@@ -209,6 +213,7 @@ class Connection {
 		this.game = null;
 		this.ended = null;
 		this.log = [];
+		this.highlights = [];
 		this.sentEpoch = -1;
 	}
 
@@ -233,6 +238,7 @@ class Connection {
 					this.game = null;
 					this.ended = null;
 					this.log = [];
+					this.highlights = [];
 					this.sentEpoch = -1;
 					this.toast = null;
 				}
@@ -311,7 +317,14 @@ class Connection {
 			const text = describe(e, name);
 			if (text === null) continue;
 			const kind = e.event === 'turn_started' ? 'turn' : involves(e, me) ? 'mine' : 'other';
-			lines.push({ id: this.#logId++, text, kind });
+			const entry = { id: this.#logId++, text, kind } as const;
+			lines.push(entry);
+			if (IMPORTANT.has(e.event)) {
+				this.highlights = [...this.highlights, entry].slice(-3);
+				setTimeout(() => {
+					this.highlights = this.highlights.filter((h) => h.id !== entry.id);
+				}, HIGHLIGHT_MS);
+			}
 		}
 		if (lines.length) this.log = [...this.log, ...lines].slice(-120);
 		for (const e of msg.events) {

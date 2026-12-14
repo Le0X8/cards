@@ -139,6 +139,7 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 - The host chooses the time per turn in the lobby: 5, 15, 30, 60, 90 or 120 seconds (15 by default).
 - If your time runs out, your turn is skipped and you draw a card. If you had already drawn a card or laid a 13, your turn simply ends. If a 3 hit you, you take the cards first.
 - The timer restarts after you draw a card and after each 13.
+- If none of your cards can be laid, the app draws a card for you. If the new card can't be laid either, it passes for you.
 - Other choices (the joker's color, the stack for a 12, rock paper scissors, the cards to give away) have a 10 second limit. When it runs out, a random choice is made for you.
 
 ### Bots, AFK and disconnects
