@@ -83,7 +83,7 @@ export function choreograph(prev: GameMsg | null, next: GameMsg) {
 			}
 			case 'laid':
 				if (e.player === me) {
-					// The top card crossfades; run cards and smuggled 10s go below it.
+					// The top card crossfades; the rest of a run and smuggled 10s go into the stack.
 					const ids = new Set(e.cards.map((c) => c.id));
 					goTo(
 						lost.filter((c) => ids.has(c.id) || c.value === 10),

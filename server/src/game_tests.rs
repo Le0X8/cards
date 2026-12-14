@@ -45,18 +45,25 @@ fn matching_rules() {
     assert!(can_lay_on(&c(2, RED, 9), &red5, None));
     assert!(can_lay_on(&c(2, BLUE, 5), &red5, None));
     assert!(!can_lay_on(&c(2, BLUE, 9), &red5, None));
-    // 4: only red or yellow, value doesn't help
+    // 4: warm (red, yellow) on a cold 4, cold (green, blue) on a warm 4, value doesn't help
     let green4 = c(3, GREEN, 4);
     assert!(can_lay_on(&c(4, YELLOW, 9), &green4, None));
+    assert!(can_lay_on(&c(4, RED, 4), &green4, None));
     assert!(!can_lay_on(&c(4, BLUE, 4), &green4, None));
     assert!(!can_lay_on(&c(4, GREEN, 9), &green4, None));
+    let red4 = c(3, RED, 4);
+    assert!(can_lay_on(&c(4, BLUE, 9), &red4, None));
+    assert!(can_lay_on(&c(4, GREEN, 4), &red4, None));
+    assert!(!can_lay_on(&c(4, YELLOW, 4), &red4, None));
+    assert!(!can_lay_on(&c(4, RED, 9), &red4, None));
     // joker goes anywhere, the wished color must follow
     assert!(can_lay_on(&joker(5), &green4, None));
     assert!(can_lay_on(&joker(5), &joker(6), Some(RED)));
     assert!(can_lay_on(&c(4, RED, 3), &joker(6), Some(RED)));
     assert!(!can_lay_on(&c(4, BLUE, 3), &joker(6), Some(RED)));
-    // 7 on any 6
-    assert!(can_lay_on(&c(4, BLUE, 7), &c(5, RED, 6), None));
+    // a 7 on a 6 follows the color rule like any card
+    assert!(can_lay_on(&c(4, RED, 7), &c(5, RED, 6), None));
+    assert!(!can_lay_on(&c(4, BLUE, 7), &c(5, RED, 6), None));
     // 1 and 10 never
     assert!(!can_lay_on(&c(4, RED, 1), &red5, None));
     assert!(!can_lay_on(&c(4, RED, 10), &red5, None));
@@ -186,15 +193,16 @@ fn five_makes_everyone_draw_so_it_cant_be_the_last_card() {
 #[test]
 fn seven_on_six_wins_and_prewin_is_safe_from_fives() {
     let mut g = setup(
-        vec![vec![c(1, BLUE, 7), c(2, BLUE, 9)], vec![c(3, RED, 5), c(4, RED, 9)], vec![c(5, GREEN, 9)]],
+        vec![vec![c(1, BLUE, 7), c(9, RED, 7), c(2, BLUE, 9)], vec![c(3, RED, 5), c(4, RED, 9)], vec![c(5, GREEN, 9)]],
         vec![vec![c(6, RED, 6)]],
     );
-    play(&mut g, 0, &[1], Some(0)).unwrap();
+    assert!(play(&mut g, 0, &[1], Some(0)).is_err(), "a blue 7 doesn't fit on a red 6");
+    play(&mut g, 0, &[9], Some(0)).unwrap();
     assert_eq!(g.players[0].status, Status::PreWin);
     // a 5 doesn't reach the pre-win player
     g.stacks[0].cards.push(c(7, RED, 9));
     play(&mut g, 1, &[3], Some(0)).unwrap();
-    assert_eq!(g.players[0].hand.len(), 1);
+    assert_eq!(g.players[0].hand.len(), 2);
     assert_eq!(g.players[1].hand.len(), 2, "the player who laid the 5 draws too");
     assert_eq!(g.players[2].hand.len(), 2);
     // pre-win players can't report (ignored)
@@ -205,7 +213,8 @@ fn seven_on_six_wins_and_prewin_is_safe_from_fives() {
     assert_eq!(g.players[0].status, Status::Won);
     assert_eq!(g.current, 1);
     // leftover cards went to the bottom of the drawing stack
-    assert_eq!(g.draw_pile[0].id, 2);
+    let bottom: Vec<CardId> = g.draw_pile[..2].iter().map(|c| c.id).collect();
+    assert!(bottom.contains(&1) && bottom.contains(&2), "{bottom:?}");
 }
 
 #[test]
@@ -386,9 +395,10 @@ fn six_runs() {
     assert!(play(&mut g, 0, &[2, 1, 3], Some(0)).is_err(), "wrong order");
     play(&mut g, 0, &[4, 1, 2, 3], Some(0)).unwrap();
     let ids: Vec<CardId> = g.stacks[0].cards.iter().map(|c| c.id).collect();
-    assert_eq!(ids, vec![6, 4, 1, 2, 3]);
+    assert_eq!(ids, vec![6, 3, 2, 1, 4], "descending on top of the 6, the 3 on top");
     let Phase::Turn(t) = &g.phase else { panic!() };
-    assert!(t.debt.is_none(), "the 3 below the 6 has no effect");
+    assert!(t.debt.is_none(), "the 3 on top of a run has no effect");
+    assert_eq!(turn_player(&g), Some(1));
 }
 
 #[test]

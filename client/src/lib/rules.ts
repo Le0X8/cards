@@ -16,12 +16,15 @@ export const COLOR_NAMES: Record<number, string> = {
 	[BLUE]: 'blue'
 };
 
+/** Red and yellow are warm, green and blue are cold. */
+export const isWarm = (color: number) => color === RED || color === YELLOW;
+
 export function canLayOn(card: Card, top: Card, wish: number | null): boolean {
 	if (card.value === 1 || card.value === 10) return false;
 	if (card.value === JOKER) return true;
 	if (top.value === JOKER) return wish === card.color;
-	if (top.value === 4) return card.color === RED || card.color === YELLOW;
-	if (card.value === 7 && top.value === 6) return true;
+	// Warm on a cold 4, cold on a warm 4, whatever the value.
+	if (top.value === 4) return isWarm(card.color) !== isWarm(top.color);
 	return card.color === top.color || card.value === top.value;
 }
 

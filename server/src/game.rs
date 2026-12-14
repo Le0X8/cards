@@ -15,6 +15,11 @@ pub const YELLOW: u8 = 2;
 pub const GREEN: u8 = 3;
 pub const BLUE: u8 = 4;
 pub const COLORS: [u8; 4] = [RED, YELLOW, GREEN, BLUE];
+
+/// Red and yellow are warm, green and blue are cold.
+pub fn is_warm(color: u8) -> bool {
+    color == RED || color == YELLOW
+}
 /// Value of a joker card. Jokers have color 0.
 pub const JOKER: u8 = 100;
 pub const HAND_SIZE: usize = 8;
@@ -50,10 +55,8 @@ pub fn can_lay_on(card: &Card, top: &Card, wish: Option<u8>) -> bool {
         return wish == Some(card.color);
     }
     if top.value == 4 {
-        return card.color == RED || card.color == YELLOW;
-    }
-    if card.value == 7 && top.value == 6 {
-        return true;
+        // Warm on a cold 4, cold on a warm 4, whatever the value.
+        return is_warm(card.color) != is_warm(top.color);
     }
     card.color == top.color || card.value == top.value
 }
@@ -88,7 +91,9 @@ pub enum Action {
     /// Take the cards owed because of a 3 (instead of stacking another 3).
     Take,
     /// Lay `cards` on `stack` (`None` opens a new stack with a 1).
-    /// More than one card is only allowed for a 6 run, ordered bottom to top (the 6 last).
+    /// More than one card is only allowed for a 6 run, ordered from the lowest card up to
+    /// the 6 (the 6 last). They land on the stack the other way round: the 6 first, the
+    /// lowest card on top.
     /// `smuggle` lists 10s that go below the laid cards.
     Play {
         cards: Vec<CardId>,
@@ -781,6 +786,10 @@ impl Game {
         let Plan { cards, smuggle, target, prev_top, responding } = plan;
         let ids: Vec<CardId> = cards.iter().chain(&smuggle).map(|c| c.id).collect();
         self.players[p].hand.retain(|c| !ids.contains(&c.id));
+        let run = cards.len() > 1;
+        // A run lands in descending order: the 6 first, the lowest card on top.
+        let mut cards = cards;
+        cards.reverse();
         let top = *cards.last().unwrap();
 
         let (buuh_ok, debt) = {
@@ -835,8 +844,8 @@ impl Game {
         let used = turn.used.clone();
         let hand_empty = self.players[p].hand.is_empty();
 
-        // Effects of the top card. Cards below a 6 in a run have no effect.
-        match top.value {
+        // Effects of the laid card. A run has none, not even its new top card.
+        match if run { 0 } else { top.value } {
             2 => {
                 let i = self.stack_index(stack_id).unwrap();
                 self.stacks[i].closed = true;

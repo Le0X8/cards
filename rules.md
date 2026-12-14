@@ -57,9 +57,10 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 - After taking the cards, the player plays their turn as usual. If they lay a 3 now, it starts a new chain.
 - If a 3 is your last card, it has no effect.
 
-### 4: Red or yellow
+### 4: Warm or cold
 
-- Only a red or yellow card may be laid directly on a 4, no matter its value. For example, a blue 4 can't go on a green 4.
+- Red and yellow are warm colors, green and blue are cold colors.
+- On a cold 4, only a warm card may be laid next. On a warm 4, only a cold card. The value doesn't matter: for example, a blue 4 can't go on a green 4, but a red 4 can.
 
 ### 5: Everyone draws
 
@@ -68,13 +69,14 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 
 ### 6: Run
 
-- You can lay lower cards underneath the 6 at the same time: 5-6, 4-5-6, and so on, down to 1-2-3-4-5-6.
+- You can lay lower cards on top of the 6 at the same time, in descending order: 6-5, 6-5-4, and so on, down to 6-5-4-3-2-1. The lowest card ends up on top of the stack.
 - The run can't have any gaps, but the colors can be mixed.
-- Only the 6 has to fit on the stack. The cards below it have no effects and ignore all the usual rules.
+- Only the 6 has to fit on the stack. The other cards ignore all the usual rules, and none of the run's cards have an effect, not even the new top card (a 3 on top doesn't steal, a 2 on top doesn't close the stack).
+- The next card must fit on the new top card as usual.
 
 ### 7: Instant win
 
-- If you lay a 7 on a 6, you meet the winning condition immediately (see Winning). Any 7 can go on any 6, regardless of color.
+- If you lay a 7 on a 6, you meet the winning condition immediately (see Winning). The 7 has to follow the usual rule: it must have the same color as the 6.
 - Anywhere else, a 7 is a normal card.
 
 ### 8: Exchange
@@ -111,7 +113,7 @@ You may always draw, even if you could lay a card. Your turn ends once you've la
 - Laying out the new stack doesn't trigger any card effects (for example, a 7 landing on a 6 inside it doesn't win). Only its new top card matters:
   - If a 2 is on top, the stack is closed, unless it's the last open stack.
   - Otherwise the stack is open, even if it was closed before.
-  - If a 4 is on top, only red or yellow cards may go on it.
+  - If a 4 is on top, the next card must be warm on a cold 4 and cold on a warm 4.
   - If a joker is on top, it gets a random color. A 10 on top counts as a normal card.
 - If there's no stack to pick, the 12 has no effect.
 

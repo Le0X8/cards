@@ -10,13 +10,19 @@ export const CARD_INFO: Record<number, { name: string; does: string }> = {
 		name: 'Steal',
 		does: 'The next player takes a random card from you, unless they stack a 3 on it. Then the player after them takes 2, and so on.'
 	},
-	4: { name: 'Red or yellow', does: 'Only red or yellow cards may be laid on it next.' },
+	4: {
+		name: 'Warm or cold',
+		does: 'On a warm 4 (red, yellow) only a cold card (green, blue) may follow, on a cold 4 only a warm one.'
+	},
 	5: { name: 'Everyone draws', does: 'Everyone draws a card, you too.' },
 	6: {
 		name: 'Run',
-		does: 'Lay lower cards with it as a run below it (5-6, 4-5-6, ...). Careful: a 7 on a 6 wins!'
+		does: 'Lay lower cards on top of it as a run (6-5, 6-5-4, ...). Careful: a 7 of its color on a 6 wins!'
 	},
-	7: { name: 'Instant win', does: 'Laid on any 6, you win right away. Otherwise a normal card.' },
+	7: {
+		name: 'Instant win',
+		does: 'Laid on a 6 of its color, you win right away. Otherwise a normal card.'
+	},
 	8: {
 		name: 'Exchange',
 		does: "Swap it with a stack's top card, which goes into your hand. It must fit on the card it replaces."

@@ -12,6 +12,7 @@
 		canCombine,
 		COLOR_NAMES,
 		COLORS,
+		isWarm,
 		splitSelection,
 		validTargets,
 		type Target
@@ -289,8 +290,13 @@
 			}
 			if (card.value === 11 && !phase.buuh) lines.push(warning('Press Buuh! before laying it'));
 		}
-		if (card.value === 7 && view.stacks.some((s) => !s.closed && s.top.value === 6)) {
-			lines.push(warning('There is a 6 on the table: a 7 on it wins!'));
+		if (
+			card.value === 7 &&
+			view.stacks.some((s) => !s.closed && s.top.value === 6 && s.top.color === card.color)
+		) {
+			lines.push(
+				warning(`There is a ${COLOR_NAMES[card.color]} 6 on the table: this 7 on it wins!`)
+			);
 		}
 		return {
 			title: `${cardLabel(card)}: ${info.name}`,
@@ -311,12 +317,15 @@
 					? `Next card must be ${COLOR_NAMES[stack.wish]}`
 					: 'The joker color is being picked'
 			);
-		else if (top.value === 4) lines.push('Next card must be red or yellow (any value)');
+		else if (top.value === 4)
+			lines.push(
+				`Next card must be ${isWarm(top.color) ? 'cold (green or blue)' : 'warm (red or yellow)'}, any value`
+			);
 		else if (top.value === 1 || top.value === 10)
 			lines.push(`Next card: ${COLOR_NAMES[top.color]} (a ${top.value} can't be laid on top)`);
 		else lines.push(`Next card: ${COLOR_NAMES[top.color]}, or any ${top.value}`);
 		if (top.value === 6 && !stack.closed)
-			lines.push(warning('Any 7 laid on this 6 wins instantly'));
+			lines.push(warning(`A ${COLOR_NAMES[top.color]} 7 laid on this 6 wins instantly`));
 		if (top.value === 1 && stack.below.length === 0 && !stack.closed)
 			lines.push('An 8 swapped with this lone 1 gives you the 1 back');
 		if (targets.has(stack.id)) lines.push(ok('Click to lay your selection here'));
@@ -340,7 +349,7 @@
 			? 'Press and hold a card to see what it does.'
 			: 'Hover over a card to see what it does. Right-click it for the full rule.',
 		'Watch the stacks: if new colors show up below a laid card, someone may have smuggled a 10. Report them with the flag next to their name (wrong reports cost 2 cards).',
-		'A 6 on top of a stack is dangerous: any 7 laid on it wins instantly.',
+		'A 6 on top of a stack is dangerous: a 7 of the same color laid on it wins instantly.',
 		'Open the rules any time with the Rules button or the ? key.'
 	];
 
@@ -368,11 +377,11 @@
 						return 'Press Buuh! before laying the 11, or it comes back with a penalty card.';
 					if (targets.size === 0) {
 						if (cards.length > 1)
-							return 'Several cards only work as a 6 run: consecutive values ending with the 6 (e.g. 4, 5, 6).';
+							return 'Several cards only work as a 6 run: the 6 and consecutive lower values (e.g. 6, 5, 4).';
 						return "This doesn't fit anywhere: you need the same color or value as a stack's top card. Click it again to unselect it.";
 					}
 					if (cards.length === 1 && cards[0].value === 6)
-						return 'Click a glowing stack. You can also select a 5 (and 4, 3, ...) to lay them as a run below the 6.';
+						return 'Click a glowing stack. You can also select a 5 (and 4, 3, ...) to lay them as a run on top of the 6.';
 					const smuggling = smuggle.length
 						? ` Your ${plural(smuggle.length, '10')} will be smuggled below it. Hope nobody notices!`
 						: '';
